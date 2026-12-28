@@ -1,0 +1,182 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidPopStatus(status) {
+      return status in ['rascunho', 'vigente', 'revisao', 'arquivado'];
+    }
+
+    function isValidCaseStatus(status) {
+      return status in [
+        'Aguardando Protocolo',
+        'Enviado ao Grupo / Clínicas',
+        'Aguardando Parecer',
+        'Enviado à Clínica',
+        'Enviado à Operadora',
+        'PS Comunicado / Finalizado',
+        'Risco Iminente',
+        'Finalizado'
+      ];
+    }
+
+    // --- Validation Blueprints (Anti-Update-Gap) ---
+    function isValidPop(data) {
+      return data.keys().hasAll([
+          'ownerId', 'codigo', 'versao', 'status', 'setor', 'dataVigencia',
+          'nomeAtividade', 'finalidade', 'executante', 'indicacao',
+          'quando', 'onde', 'riscos', 'material', 'procedimento',
+          'observacoes', 'resultadosEsperados', 'referenciasBibliograficas',
+          'incluirFluxogramaAnexo', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'codigo', 'versao', 'status', 'setor', 'dataVigencia',
+          'nomeAtividade', 'finalidade', 'executante', 'indicacao',
+          'quando', 'onde', 'riscos', 'material', 'procedimento',
+          'observacoes', 'resultadosEsperados', 'referenciasBibliograficas',
+          'incluirFluxogramaAnexo', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.codigo is string && data.codigo.size() >= 2 && data.codigo.size() <= 40
+        && data.versao is string && data.versao.size() >= 1 && data.versao.size() <= 20
+        && data.status is string && data.status.size() <= 20 && isValidPopStatus(data.status)
+        && data.setor is string && data.setor.size() >= 2 && data.setor.size() <= 120
+        && data.dataVigencia is string && data.dataVigencia.size() >= 4 && data.dataVigencia.size() <= 32
+        && data.nomeAtividade is string && data.nomeAtividade.size() >= 3 && data.nomeAtividade.size() <= 240
+        && data.finalidade is string && data.finalidade.size() >= 3 && data.finalidade.size() <= 2000
+        && data.executante is string && data.executante.size() >= 2 && data.executante.size() <= 1000
+        && data.indicacao is string && data.indicacao.size() >= 3 && data.indicacao.size() <= 2000
+        && data.quando is string && data.quando.size() >= 2 && data.quando.size() <= 1000
+        && data.onde is string && data.onde.size() >= 2 && data.onde.size() <= 1000
+        && data.riscos is string && data.riscos.size() >= 3 && data.riscos.size() <= 3000
+        && data.material is string && data.material.size() >= 3 && data.material.size() <= 2000
+        && data.procedimento is string && data.procedimento.size() >= 10 && data.procedimento.size() <= 10000
+        && data.observacoes is string && data.observacoes.size() >= 1 && data.observacoes.size() <= 3000
+        && data.resultadosEsperados is string && data.resultadosEsperados.size() >= 3 && data.resultadosEsperados.size() <= 2000
+        && data.referenciasBibliograficas is string && data.referenciasBibliograficas.size() >= 3 && data.referenciasBibliograficas.size() <= 3000
+        && data.incluirFluxogramaAnexo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCase(data) {
+      return data.keys().hasAll([
+          'ownerId', 'patient', 'doctor', 'sector',
+          'flowType', 'protocol', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'patient', 'doctor', 'sector',
+          'flowType', 'protocol', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.patient is string && data.patient.size() >= 1 && data.patient.size() <= 160
+        && data.doctor is string && data.doctor.size() >= 1 && data.doctor.size() <= 120
+        && data.sector is string && data.sector.size() >= 1 && data.sector.size() <= 120
+        && data.flowType is string && data.flowType.size() >= 2 && data.flowType.size() <= 140
+        && data.protocol is string && data.protocol.size() >= 1 && data.protocol.size() <= 80
+        && data.status is string && data.status.size() <= 40 && isValidCaseStatus(data.status)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection: /pops/{popId} ---
+    match /pops/{popId} {
+      allow get: if isSignedIn()
+        && isValidId(popId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(popId)
+        && isValidPop(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(popId)
+        && isValidPop(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status != 'arquivado'
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'codigo', 'versao', 'status', 'setor', 'dataVigencia',
+            'nomeAtividade', 'finalidade', 'executante', 'indicacao',
+            'quando', 'onde', 'riscos', 'material', 'procedimento',
+            'observacoes', 'resultadosEsperados', 'referenciasBibliograficas',
+            'incluirFluxogramaAnexo', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(popId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // --- Collection: /cases/{caseId} (Owner-Isolated Regulation Cases) ---
+    match /cases/{caseId} {
+      allow get: if isSignedIn()
+        && isValidId(caseId)
+        && existing().ownerId == request.auth.uid;
+
+      allow list: if isSignedIn()
+        && existing().ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(caseId)
+        && isValidCase(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(caseId)
+        && isValidCase(incoming())
+        && existing().ownerId == request.auth.uid
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Update case regulation status
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+          // Action 2: Update protocol number and status
+          incoming().diff(existing()).affectedKeys().hasOnly(['protocol', 'status', 'updatedAt'])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(caseId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}

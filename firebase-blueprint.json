@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "PopDocument": {
+      "title": "Procedimento Operacional Padrão (POP)",
+      "description": "Documento institucional de Procedimento Operacional Padrão contendo os 12 itens obrigatórios de padronização clínica e regulatória.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "UID do usuário proprietário do documento.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "codigo": {
+          "type": "string",
+          "description": "Código identificador do POP.",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "versao": {
+          "type": "string",
+          "description": "Versão documental.",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "status": {
+          "type": "string",
+          "description": "Situação de vigência do POP.",
+          "enum": ["rascunho", "vigente", "revisao", "arquivado"],
+          "maxLength": 20
+        },
+        "setor": {
+          "type": "string",
+          "description": "Área ou setor responsável.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "dataVigencia": {
+          "type": "string",
+          "description": "Data de vigência ou revisão.",
+          "minLength": 4,
+          "maxLength": 32
+        },
+        "nomeAtividade": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 240
+        },
+        "finalidade": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "executante": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "indicacao": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "quando": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "onde": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 1000
+        },
+        "riscos": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3000
+        },
+        "material": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "procedimento": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10000
+        },
+        "observacoes": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 3000
+        },
+        "resultadosEsperados": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 2000
+        },
+        "referenciasBibliograficas": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 3000
+        },
+        "incluirFluxogramaAnexo": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "codigo",
+        "versao",
+        "status",
+        "setor",
+        "dataVigencia",
+        "nomeAtividade",
+        "finalidade",
+        "executante",
+        "indicacao",
+        "quando",
+        "onde",
+        "riscos",
+        "material",
+        "procedimento",
+        "observacoes",
+        "resultadosEsperados",
+        "referenciasBibliograficas",
+        "incluirFluxogramaAnexo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RegulationCase": {
+      "title": "Atendimento do Painel de Regulação",
+      "description": "Registro de solicitação de internação psiquiátrica no Painel de Regulação, isolado estritamente ao usuário autenticado proprietário.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "patient": {
+          "type": "string",
+          "description": "Identificação, prontuário ou iniciais do atendimento.",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "doctor": {
+          "type": "string",
+          "description": "Médico solicitante.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sector": {
+          "type": "string",
+          "description": "Origem da solicitação (ex: Pronto-Socorro).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "flowType": {
+          "type": "string",
+          "description": "Fluxo/convênio definido na triagem.",
+          "minLength": 2,
+          "maxLength": 140
+        },
+        "protocol": {
+          "type": "string",
+          "description": "Número de protocolo da regulação.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Aguardando Protocolo",
+            "Enviado ao Grupo / Clínicas",
+            "Aguardando Parecer",
+            "Enviado à Clínica",
+            "Enviado à Operadora",
+            "PS Comunicado / Finalizado",
+            "Risco Iminente",
+            "Finalizado"
+          ],
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "patient",
+        "doctor",
+        "sector",
+        "flowType",
+        "protocol",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/pops/{popId}": {
+      "schema": { "$ref": "#/entities/PopDocument" },
+      "description": "Documentos POP de propriedade do usuário autenticado."
+    },
+    "/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/RegulationCase" },
+      "description": "Registros de solicitações do Painel de Regulação isolados ao usuário proprietário."
+    }
+  }
+}

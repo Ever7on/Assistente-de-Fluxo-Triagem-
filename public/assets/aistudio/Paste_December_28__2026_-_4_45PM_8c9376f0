@@ -1,0 +1,1274 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistema POP - Regulação e Internação Psiquiátrica</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --primary: #0f4c81;
+      --primary-hover: #0c3b64;
+      --primary-soft: #e0f2fe;
+      --success: #15803d;
+      --success-soft: #dcfce7;
+      --warning: #b45309;
+      --warning-soft: #fef3c7;
+      --danger: #b91c1c;
+      --danger-soft: #fee2e2;
+      --radius: 10px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Header & Nav */
+    .topbar {
+      background: var(--primary);
+      color: #fff;
+      padding: 16px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand p {
+      margin: 2px 0 0;
+      font-size: 0.85rem;
+      opacity: 0.9;
+    }
+
+    .nav-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      background: #fff;
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .tab-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.9rem;
+      transition: all 0.15s ease;
+    }
+
+    .tab-btn:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .container {
+      max-width: 1180px;
+      margin: 22px auto;
+      padding: 0 18px 40px;
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Cards & UI Elements */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 1.1rem;
+      color: var(--primary);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 16px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 15px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-success:hover { filter: brightness(0.92); }
+
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-danger:hover { filter: brightness(0.92); }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-outline:hover {
+      background: var(--surface-alt);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    .btn-sm { padding: 6px 10px; font-size: 0.8rem; }
+
+    /* Alerts & Badges */
+    .alert {
+      padding: 13px 16px;
+      border-radius: 8px;
+      border-left: 5px solid;
+      margin-bottom: 14px;
+      font-size: 0.93rem;
+    }
+    .alert-danger { background: var(--danger-soft); border-color: var(--danger); color: #7f1d1d; }
+    .alert-warning { background: var(--warning-soft); border-color: var(--warning); color: #78350f; }
+    .alert-info { background: var(--primary-soft); border-color: var(--primary); color: #0c4a6e; }
+    .alert-success { background: var(--success-soft); border-color: var(--success); color: #14532d; }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+    .badge-info { background: var(--primary-soft); color: var(--primary); }
+    .badge-danger { background: var(--danger-soft); color: var(--danger); }
+    .badge-warning { background: var(--warning-soft); color: var(--warning); }
+    .badge-success { background: var(--success-soft); color: var(--success); }
+
+    /* Forms */
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    input[type="text"],
+    input[type="email"],
+    select,
+    textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: 2px solid var(--primary-soft);
+      border-color: var(--primary);
+    }
+
+    /* Wizard Steps */
+    .step-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: var(--surface-alt);
+    }
+
+    .step-box h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .step-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .choice-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .choice-btn {
+      flex: 1;
+      min-width: 180px;
+      padding: 12px 14px;
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      background: #fff;
+      cursor: pointer;
+      text-align: left;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+
+    .choice-btn:hover { border-color: var(--primary); background: var(--primary-soft); }
+    .choice-btn.selected { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+    .choice-btn.selected-danger { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+
+    .checklist-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+
+    .checklist-item input {
+      margin-top: 3px;
+      width: 17px;
+      height: 17px;
+      cursor: pointer;
+    }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      color: var(--muted);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* POP Official Document */
+    .pop-doc-header {
+      border: 2px solid #0f172a;
+      margin-bottom: 16px;
+    }
+    .pop-doc-header table { margin: 0; }
+    .pop-doc-header td, .pop-doc-header th {
+      border: 1px solid #0f172a;
+      padding: 8px 12px;
+    }
+
+    .pop-section {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      background: #fff;
+    }
+
+    .pop-section h4 {
+      margin: 0 0 8px;
+      font-size: 0.96rem;
+      color: var(--primary);
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .pop-content {
+      white-space: pre-wrap;
+      font-size: 0.92rem;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 18px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      z-index: 999;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Print Styles */
+    @media print {
+      body { background: #fff; }
+      .topbar, .nav-tabs, .no-print, .toast { display: none !important; }
+      .container { max-width: 100%; margin: 0; padding: 0; }
+      .tab-panel { display: none !important; }
+      #tab-pop { display: block !important; }
+      .card { border: none; box-shadow: none; padding: 0; }
+      .pop-section { break-inside: avoid; border-color: #94a3b8; }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>Sistema POP — Regulação e Internação Psiquiátrica</h1>
+      <p>Fluxo Operacional Padrão: Pronto-Socorro / Regulação de Leitos / GS-PROASA &amp; Convênios Externos</p>
+    </div>
+    <div>
+      <span class="badge badge-info" style="background:#fff; color:#0f4c81;">Uso Local Seguro (Offline Ready)</span>
+    </div>
+  </header>
+
+  <nav class="nav-tabs">
+    <button class="tab-btn active" data-tab="tab-wizard">1. Assistente de Fluxo (Triagem)</button>
+    <button class="tab-btn" data-tab="tab-painel">2. Painel de Regulação (<span id="case-count">0</span>)</button>
+    <button class="tab-btn" data-tab="tab-pop">3. Documento POP Oficial (12 Itens)</button>
+    <button class="tab-btn" data-tab="tab-contatos">4. Contatos e Modelos</button>
+  </nav>
+
+  <main class="container">
+
+    <!-- ABA 1: ASSISTENTE DE FLUXO -->
+    <section id="tab-wizard" class="tab-panel active">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Assistente Guiado — Solicitação de Internação</h2>
+          <button class="btn btn-outline btn-sm" onclick="resetWizard()">Reiniciar Fluxo</button>
+        </div>
+
+        <div class="grid-3" style="margin-bottom: 16px;">
+          <div>
+            <label for="wiz-patient">Identificação / Prontuário / Iniciais</label>
+            <input type="text" id="wiz-patient" placeholder="Ex: Atendimento #4582 - J.S.M." />
+          </div>
+          <div>
+            <label for="wiz-doctor">Médico Solicitante (opcional)</label>
+            <input type="text" id="wiz-doctor" placeholder="Ex: Dr(a). Nome / CRM" />
+          </div>
+          <div>
+            <label for="wiz-sector">Origem da Solicitação</label>
+            <input type="text" id="wiz-sector" value="Pronto-Socorro (PS)" />
+          </div>
+        </div>
+
+        <!-- ETAPA 1 -->
+        <div class="step-box" id="step-1">
+          <h3><span class="step-num">1</span> Solicitação de Internação — Paciente psiquiátrico?</h3>
+          <div class="choice-group">
+            <button class="choice-btn" id="btn-psiq-sim" onclick="setPsychiatric(true)">
+              SIM — Paciente Psiquiátrico<br>
+              <small style="font-weight:400; color:var(--muted);">Aplicar Protocolo de internação de urgência</small>
+            </button>
+            <button class="choice-btn" id="btn-psiq-nao" onclick="setPsychiatric(false)">
+              NÃO — Outro perfil clínico<br>
+              <small style="font-weight:400; color:var(--muted);">Clínico, obstétrico, cirúrgico ou UTI</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- DESFECHO: NÃO PSIQUIÁTRICO -->
+        <div id="outcome-padrao" class="hidden">
+          <div class="alert alert-info">
+            <strong>Conduta:</strong> Seguir com <strong>internação padrão</strong> (clínico, obstétrico, cirúrgico ou UTI). Este fluxo psiquiátrico é encerrado aqui.
+          </div>
+          <button class="btn btn-primary" onclick="saveCase('Internação Padrão (Não Psiquiátrico)', 'Finalizado')">Registrar no Painel</button>
+        </div>
+
+        <!-- ETAPA 2: GUIA + RISCO IMINENTE -->
+        <div id="step-2" class="step-box hidden">
+          <div class="alert alert-info">
+            <strong>Protocolo de internação de urgência:</strong> Certifique-se de que o paciente possui <strong>tipo de internação psiquiátrica na guia</strong>.
+          </div>
+          <label class="checklist-item">
+            <input type="checkbox" id="chk-guia-psiq" />
+            <span><strong>Confirmado:</strong> Paciente com tipo de internação psiquiátrica devidamente registrado na guia.</span>
+          </label>
+
+          <h3 style="margin-top:14px;"><span class="step-num">2</span> Risco iminente de vida?</h3>
+          <div class="choice-group">
+            <button class="choice-btn" id="btn-risco-sim" onclick="setLifeRisk(true)">
+              SIM — Há risco iminente de vida<br>
+              <small style="font-weight:400; color:var(--muted);">Acionar POP de risco iminente de vida</small>
+            </button>
+            <button class="choice-btn" id="btn-risco-nao" onclick="setLifeRisk(false)">
+              NÃO — Sem risco iminente de vida<br>
+              <small style="font-weight:400; color:var(--muted);">Seguir com laudo para transferência</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- DESFECHO: RISCO IMINENTE DE VIDA -->
+        <div id="outcome-risco" class="hidden">
+          <div class="alert alert-danger">
+            <strong>ALERTA MÁXIMO — POP DE RISCO IMINENTE DE VIDA:</strong><br>
+            Interromper este fluxo administrativo e <strong>seguir imediatamente o fluxo de risco iminente de vida</strong> para estabilização emergencial do paciente.
+          </div>
+          <button class="btn btn-danger" onclick="saveCase('Risco Iminente de Vida (POP Acionado)', 'Risco Iminente')">Registrar Acionamento no Painel</button>
+        </div>
+
+        <!-- ETAPA 3: LAUDO + LEITO VIRTUAL + CONVÊNIO -->
+        <div id="step-3" class="step-box hidden">
+          <h3><span class="step-num">3</span> Documentação Médica e Regra de Leito</h3>
+          <div class="alert alert-warning">
+            <strong>ATENÇÃO (Protocolo de internação de urgência):</strong><br>
+            <strong>NÃO INTERNAR EM LEITO VIRTUAL.</strong> O médico deve emitir o laudo para transferência antes do envio às operadoras/clínicas.
+          </div>
+
+          <label class="checklist-item">
+            <input type="checkbox" id="chk-laudo" />
+            <span><strong>Médico emitiu o laudo para transferência</strong> (anexado junto à guia e documentos do paciente).</span>
+          </label>
+          <label class="checklist-item">
+            <input type="checkbox" id="chk-no-virtual" />
+            <span><strong>Confirmado:</strong> Paciente <strong>NÃO</strong> internado em leito virtual.</span>
+          </label>
+
+          <h3 style="margin-top:16px;"><span class="step-num">4</span> Paciente GS/PROASA?</h3>
+          <div class="choice-group">
+            <button class="choice-btn" id="btn-proasa-sim" onclick="setProasa(true)">
+              SIM — Paciente GS/PROASA<br>
+              <small style="font-weight:400; color:var(--muted);">Fluxo PROASA + Protocolo + Grupo + Clean Life / New Life</small>
+            </button>
+            <button class="choice-btn" id="btn-proasa-nao" onclick="setProasa(false)">
+              NÃO — Convênio Externo<br>
+              <small style="font-weight:400; color:var(--muted);">Saúde Caixa ou outros convênios externos</small>
+            </button>
+          </div>
+        </div>
+
+        <!-- FLUXO A: GS/PROASA -->
+        <div id="flow-proasa" class="step-box hidden">
+          <h3><span class="step-num">5</span> Execução do Fluxo GS/PROASA</h3>
+
+          <div class="checklist-item">
+            <input type="checkbox" id="chk-proasa-email" />
+            <div style="width:100%;">
+              <strong>Passo A: Enviar guia, documentos e laudo para PROASA:</strong><br>
+              <code>remocao.pa@proasasaude.com.br</code> e <code>remocao@proasasaude.com.br</code>
+              <div style="margin-top:6px; display:flex; flex-wrap:wrap; gap:8px;">
+                <button class="btn btn-outline btn-sm" onclick="copyText('remocao.pa@proasasaude.com.br, remocao@proasasaude.com.br')">Copiar E-mails PROASA</button>
+                <a class="btn btn-primary btn-sm" id="mailto-proasa" href="#" onclick="prepareMailto('proasa')">Abrir E-mail Pronto</a>
+              </div>
+            </div>
+          </div>
+
+          <div style="background:#fff; border:1px solid var(--border); border-radius:8px; padding:12px; margin-bottom:8px;">
+            <label for="wiz-protocolo">Passo B: Número de protocolo emitido automaticamente pela PROASA</label>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <input type="text" id="wiz-protocolo" placeholder="Digite o nº do protocolo recebido..." style="flex:1; min-width:220px;" />
+              <button class="btn btn-outline btn-sm" onclick="copyGroupMessage()">Copiar Mensagem p/ Grupo de Regulação</button>
+            </div>
+          </div>
+
+          <label class="checklist-item">
+            <input type="checkbox" id="chk-proasa-grupo" />
+            <span><strong>Passo C:</strong> Número de protocolo enviado no <strong>Grupo de Regulação</strong>.</span>
+          </label>
+
+          <div class="checklist-item">
+            <input type="checkbox" id="chk-proasa-clinicas" />
+            <div style="width:100%;">
+              <strong>Passo D: Enviar e-mail para as clínicas conveniadas:</strong>
+              <ul style="margin:6px 0 8px 18px; padding:0;">
+                <li><strong>CLEAN LIFE:</strong> <code>cleanlifeprimeadm@gmail.com</code> | Contato: <strong>(91) 985223968</strong></li>
+                <li><strong>NEW LIFE:</strong> <code>clinica@cpddr.com.br</code> | Contato: <strong>91 8280-5412</strong></li>
+              </ul>
+              <div style="display:flex; flex-wrap:wrap; gap:8px;">
+                <button class="btn btn-outline btn-sm" onclick="copyText('cleanlifeprimeadm@gmail.com, clinica@cpddr.com.br')">Copiar E-mails das Clínicas</button>
+                <a class="btn btn-primary btn-sm" id="mailto-clinicas" href="#" onclick="prepareMailto('clinicas')">Abrir E-mail para Clínicas</a>
+              </div>
+            </div>
+          </div>
+
+          <label class="checklist-item">
+            <input type="checkbox" id="chk-proasa-ps" />
+            <span><strong>Passo E:</strong> Aguardar parecer e <strong>comunicar o Pronto-Socorro (PS)</strong>.</span>
+          </label>
+
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <select id="wiz-status-proasa" style="max-width:260px;">
+              <option value="Aguardando Protocolo">Status: Aguardando Protocolo</option>
+              <option value="Enviado ao Grupo / Clínicas">Status: Enviado ao Grupo / Clínicas</option>
+              <option value="Aguardando Parecer">Status: Aguardando Parecer</option>
+              <option value="PS Comunicado / Finalizado">Status: PS Comunicado / Finalizado</option>
+            </select>
+            <button class="btn btn-success" onclick="saveCase('GS/PROASA', document.getElementById('wiz-status-proasa').value)">Salvar Atendimento no Painel</button>
+          </div>
+        </div>
+
+        <!-- FLUXO B: CONVÊNIO EXTERNO -->
+        <div id="flow-externo" class="step-box hidden">
+          <h3><span class="step-num">5</span> Convênio Externo — Paciente Saúde Caixa?</h3>
+          <div class="choice-group">
+            <button class="choice-btn" id="btn-caixa-nao" onclick="setSaudeCaixa(false)">
+              NÃO — Outro Convênio Externo<br>
+              <small style="font-weight:400; color:var(--muted);">Encaminhar para Clínica Voo da Liberdade</small>
+            </button>
+            <button class="choice-btn" id="btn-caixa-sim" onclick="setSaudeCaixa(true)">
+              SIM — Paciente Saúde Caixa<br>
+              <small style="font-weight:400; color:var(--muted);">Encaminhar para e-mail da operadora</small>
+            </button>
+          </div>
+
+          <!-- B1: NÃO SAÚDE CAIXA -> VOO DA LIBERDADE -->
+          <div id="subflow-voodaliberdade" class="hidden" style="margin-top:14px;">
+            <div class="alert alert-info">
+              <strong>Clínica Voo da Liberdade:</strong> Enviar guia, documentos e laudo para:<br>
+              E-mail: <code>centraldeleitos@voodeliberdade.com.br</code> | Contatos: <strong>(91) 99214-7687 / (91) 99265-3059</strong>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px;">
+              <button class="btn btn-outline btn-sm" onclick="copyText('centraldeleitos@voodeliberdade.com.br')">Copiar E-mail</button>
+              <a class="btn btn-primary btn-sm" id="mailto-voo" href="#" onclick="prepareMailto('voo')">Abrir E-mail Pronto</a>
+              <button class="btn btn-success btn-sm" onclick="saveCase('Convênio Externo (Voo da Liberdade)', 'Enviado à Clínica')">Salvar no Painel</button>
+            </div>
+          </div>
+
+          <!-- B2: SIM SAÚDE CAIXA -->
+          <div id="subflow-saudecaixa" class="hidden" style="margin-top:14px;">
+            <div class="alert alert-info">
+              <strong>Paciente Saúde Caixa:</strong> Enviar guia, documentos e laudo diretamente para o <strong>e-mail da operadora</strong>.
+            </div>
+            <div class="grid-2" style="margin-bottom:12px;">
+              <div>
+                <label for="wiz-email-operadora">E-mail da operadora Saúde Caixa (opcional para disparo rápido)</label>
+                <input type="email" id="wiz-email-operadora" placeholder="Ex: regulacao@saudecaixa..." />
+              </div>
+              <div style="display:flex; align-items:flex-end; gap:8px;">
+                <a class="btn btn-primary btn-sm" id="mailto-caixa" href="#" onclick="prepareMailto('caixa')">Abrir E-mail p/ Operadora</a>
+                <button class="btn btn-success btn-sm" onclick="saveCase('Convênio Externo (Saúde Caixa)', 'Enviado à Operadora')">Salvar no Painel</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ABA 2: PAINEL DE REGULAÇÃO -->
+    <section id="tab-painel" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Painel de Acompanhamento de Solicitações</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="exportCSV()">Exportar CSV</button>
+            <button class="btn btn-outline btn-sm" onclick="clearAllCases()" style="color:var(--danger); border-color:var(--danger);">Limpar Registros</button>
+          </div>
+        </div>
+
+        <div class="grid-2" style="margin-bottom: 14px;">
+          <div>
+            <label for="filter-search">Buscar por paciente, médico ou protocolo</label>
+            <input type="text" id="filter-search" placeholder="Digite para filtrar..." oninput="renderCases()" />
+          </div>
+          <div>
+            <label for="filter-status">Filtrar por status</label>
+            <select id="filter-status" onchange="renderCases()">
+              <option value="">Todos os status</option>
+              <option value="Aguardando Protocolo">Aguardando Protocolo</option>
+              <option value="Enviado ao Grupo / Clínicas">Enviado ao Grupo / Clínicas</option>
+              <option value="Aguardando Parecer">Aguardando Parecer</option>
+              <option value="Enviado à Clínica">Enviado à Clínica</option>
+              <option value="Enviado à Operadora">Enviado à Operadora</option>
+              <option value="PS Comunicado / Finalizado">PS Comunicado / Finalizado</option>
+              <option value="Risco Iminente">Risco Iminente</option>
+              <option value="Finalizado">Finalizado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Data/Hora</th>
+                <th>Paciente / Atendimento</th>
+                <th>Fluxo / Convênio</th>
+                <th>Protocolo</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="cases-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ABA 3: DOCUMENTO POP OFICIAL (12 ITENS) -->
+    <section id="tab-pop" class="tab-panel">
+      <div class="card">
+        <div class="card-header no-print">
+          <h2 class="card-title">Documento POP Oficial — 12 Itens Padronizados</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" id="btn-toggle-edit-pop" onclick="togglePopEdit()">Editar Campos do POP</button>
+            <button class="btn btn-outline btn-sm hidden" id="btn-reset-pop" onclick="resetPopDefault()">Restaurar Padrão Original</button>
+            <button class="btn btn-primary btn-sm" onclick="window.print()">Imprimir / Salvar PDF</button>
+          </div>
+        </div>
+
+        <div class="pop-doc-header">
+          <table>
+            <tr>
+              <th style="width:25%;">TIPO DE DOCUMENTO</th>
+              <td style="width:45%;"><strong>PROCEDIMENTO OPERACIONAL PADRÃO (POP)</strong></td>
+              <th style="width:15%;">VERSÃO</th>
+              <td style="width:15%;">1.0</td>
+            </tr>
+            <tr>
+              <th>ÁREA / SETOR</th>
+              <td>Pronto-Socorro (PS) / Núcleo Interno de Regulação (NIR)</td>
+              <th>BASE</th>
+              <td>Fluxograma Institucional</td>
+            </tr>
+          </table>
+        </div>
+
+        <div id="pop-sections-container"></div>
+      </div>
+    </section>
+
+    <!-- ABA 4: CONTATOS E MODELOS -->
+    <section id="tab-contatos" class="tab-panel">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Contatos Diretos (Fluxograma)</h2>
+          </div>
+
+          <div class="pop-section">
+            <h4>GS / PROASA — Remoção e Regulação</h4>
+            <p style="margin:0 0 8px;">
+              <strong>E-mails:</strong><br>
+              <code>remocao.pa@proasasaude.com.br</code><br>
+              <code>remocao@proasasaude.com.br</code>
+            </p>
+            <button class="btn btn-outline btn-sm" onclick="copyText('remocao.pa@proasasaude.com.br, remocao@proasasaude.com.br')">Copiar Ambos E-mails</button>
+          </div>
+
+          <div class="pop-section">
+            <h4>Clínica CLEAN LIFE (Fluxo GS/PROASA)</h4>
+            <p style="margin:0 0 8px;">
+              <strong>E-mail:</strong> <code>cleanlifeprimeadm@gmail.com</code><br>
+              <strong>Contato:</strong> (91) 985223968
+            </p>
+            <button class="btn btn-outline btn-sm" onclick="copyText('cleanlifeprimeadm@gmail.com')">Copiar E-mail</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText('(91) 985223968')">Copiar Telefone</button>
+          </div>
+
+          <div class="pop-section">
+            <h4>Clínica NEW LIFE (Fluxo GS/PROASA)</h4>
+            <p style="margin:0 0 8px;">
+              <strong>E-mail:</strong> <code>clinica@cpddr.com.br</code><br>
+              <strong>Contato:</strong> 91 8280-5412
+            </p>
+            <button class="btn btn-outline btn-sm" onclick="copyText('clinica@cpddr.com.br')">Copiar E-mail</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText('91 8280-5412')">Copiar Telefone</button>
+          </div>
+
+          <div class="pop-section">
+            <h4>Clínica Voo da Liberdade (Convênio Externo - Não Saúde Caixa)</h4>
+            <p style="margin:0 0 8px;">
+              <strong>E-mail:</strong> <code>centraldeleitos@voodeliberdade.com.br</code><br>
+              <strong>Contatos:</strong> (91) 99214-7687 / (91) 99265-3059
+            </p>
+            <button class="btn btn-outline btn-sm" onclick="copyText('centraldeleitos@voodeliberdade.com.br')">Copiar E-mail</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText('(91) 99214-7687 / (91) 99265-3059')">Copiar Telefones</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Modelos Prontos de Comunicação</h2>
+          </div>
+
+          <div class="pop-section">
+            <h4>1. Modelo de E-mail (Guia + Documentos + Laudo)</h4>
+            <textarea id="tpl-email" rows="8" readonly>Prezados(as),
+
+Encaminhamos em anexo a guia com tipo de internação psiquiátrica, os documentos pessoais/convênio e o laudo médico para transferência do(a) paciente [IDENTIFICAÇÃO DO PACIENTE], conforme Protocolo de Internação de Urgência.
+
+Ressaltamos que o paciente encontra-se em avaliação no Pronto-Socorro (sem internação em leito virtual), aguardando parecer e confirmação de vaga para remoção.
+
+Atenciosamente,
+Regulação de Leitos / Pronto-Socorro</textarea>
+            <div style="margin-top:8px;">
+              <button class="btn btn-primary btn-sm" onclick="copyText(document.getElementById('tpl-email').value)">Copiar Modelo de E-mail</button>
+            </div>
+          </div>
+
+          <div class="pop-section">
+            <h4>2. Modelo para Grupo de Regulação (Protocolo PROASA)</h4>
+            <textarea id="tpl-grupo" rows="6" readonly>*REGULAÇÃO PSIQUIÁTRICA - GS/PROASA*
+Paciente/Atendimento: [IDENTIFICAÇÃO]
+Origem: Pronto-Socorro (PS)
+Protocolo PROASA: [Nº DO PROTOCOLO]
+Status: Guia, documentos e laudo enviados à PROASA. Encaminhando às clínicas (Clean Life e New Life) para parecer.</textarea>
+            <div style="margin-top:8px;">
+              <button class="btn btn-primary btn-sm" onclick="copyText(document.getElementById('tpl-grupo').value)">Copiar Mensagem do Grupo</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <div id="toast" class="toast">Copiado!</div>
+
+  <script>
+    // =========================================================
+    // DADOS PADRÃO DOS 12 ITENS DO POP
+    // =========================================================
+    const DEFAULT_POP = [
+      {
+        key: "nome",
+        title: "1. Nome da atividade",
+        content: "Regulação, Solicitação e Fluxo de Transferência para Internação de Paciente Psiquiátrico (GS/PROASA e Convênios Externos)."
+      },
+      {
+        key: "finalidade",
+        title: "2. Finalidade",
+        content: "Padronizar o fluxo administrativo, médico e de regulação de leitos diante de solicitações de internação psiquiátrica, garantindo a correta triagem clínica quanto ao risco iminente de vida, a emissão adequada da documentação exigida, o cumprimento do Protocolo de Internação de Urgência (vedando a internação em leito virtual) e o encaminhamento assertivo para operadoras e clínicas especializadas."
+      },
+      {
+        key: "executante",
+        title: "3. Executante",
+        content: "• Médico assistente / plantonista do Pronto-Socorro (PS): avaliação clínica, definição da indicação psiquiátrica, estratificação de risco iminente de vida e emissão do laudo médico para transferência.\n• Equipe de Regulação de Leitos / NIR / Administrativo do PS: conferência da guia e documentos, verificação do convênio, disparo de e-mails, controle de protocolos, comunicação no grupo de regulação e retorno ao Pronto-Socorro (PS)."
+      },
+      {
+        key: "indicacao",
+        title: "4. Indicação",
+        content: "Aplicável a todo paciente atendido na unidade para o qual seja gerada uma solicitação de internação hospitalar, com foco específico na triagem e condução dos casos caracterizados como internação psiquiátrica."
+      },
+      {
+        key: "quando",
+        title: "5. Quando",
+        content: "Imediatamente após a formalização da solicitação de internação pelo médico assistente, durante todo o período de funcionamento do serviço (24 horas por dia, 7 dias por semana)."
+      },
+      {
+        key: "onde",
+        title: "6. Onde",
+        content: "Pronto-Socorro (PS), Setor de Regulação de Leitos / Núcleo Interno de Regulação (NIR) e Setor Administrativo de Internação/Convênios da unidade hospitalar."
+      },
+      {
+        key: "riscos",
+        title: "7. Riscos",
+        content: "• Riscos assistenciais: demora na identificação de risco iminente de vida; alocação inadequada do paciente em leito virtual em desacordo com o protocolo de urgência.\n• Riscos operacionais: preenchimento incorreto do tipo de internação na guia; envio de documentação ou laudo incompleto; envio para destinatários incorretos; perda do número de protocolo automático; falta de comunicação do parecer final ao PS."
+      },
+      {
+        key: "material",
+        title: "8. Material",
+        content: "• Computador com acesso ao sistema hospitalar e e-mail institucional;\n• Acesso ao Grupo de Regulação;\n• Telefone institucional;\n• Guia de solicitação com tipo de internação psiquiátrica;\n• Documentação pessoal e do convênio do paciente;\n• Laudo médico para transferência;\n• Documentos internos: Protocolo de internação de urgência e POP de risco iminente de vida."
+      },
+      {
+        key: "procedimento",
+        title: "9. Procedimento",
+        content: "1. Receber a solicitação de internação e verificar se é paciente psiquiátrico:\n   - SE NÃO: seguir com internação padrão (clínico, obstétrico, cirúrgico, UTI).\n   - SE SIM: seguir Protocolo de internação de urgência e garantir tipo de internação psiquiátrica na guia.\n\n2. Avaliar se há risco iminente de vida:\n   - SE SIM: seguir fluxo e POP de risco iminente de vida.\n   - SE NÃO: médico emite laudo para transferência e NÃO internar em leito virtual.\n\n3. Verificar se o paciente é GS/PROASA:\n   - SE SIM (GS/PROASA):\n     a) Enviar guia, documentos e laudo para remocao.pa@proasasaude.com.br e remocao@proasasaude.com.br;\n     b) Aguardar emissão automática do número de protocolo;\n     c) Enviar número de protocolo no grupo de regulação;\n     d) Enviar e-mail para CLEAN LIFE (cleanlifeprimeadm@gmail.com | (91) 985223968) e NEW LIFE (clinica@cpddr.com.br | 91 8280-5412);\n     e) Aguardar parecer e comunicar o PS.\n   - SE NÃO (Convênio externo) — Verificar se é paciente Saúde Caixa:\n     a) SE NÃO: enviar guia, documentos e laudo para Clínica Voo da Liberdade (centraldeleitos@voodeliberdade.com.br | (91) 99214-7687 / (91) 99265-3059).\n     b) SE SIM: enviar guia, documentos e laudo para o e-mail da operadora."
+      },
+      {
+        key: "observacoes",
+        title: "10. Observações",
+        content: "• É proibida a internação em leito virtual durante a condução deste fluxo, conforme Protocolo de internação de urgência.\n• Qualquer evolução para risco iminente de vida exige acionamento imediato do POP de risco iminente de vida.\n• Registrar horários de envio de e-mails, números de protocolo e contatos realizados no sistema/prontuário.\n• Comunicar imediatamente o Pronto-Socorro (PS) assim que o parecer for recebido."
+      },
+      {
+        key: "resultados",
+        title: "11. Resultados esperados",
+        content: "• Triagem imediata de risco iminente de vida sem atrasos assistenciais;\n• Ausência de internações em leito virtual para este perfil;\n• Rastreabilidade completa via número de protocolo e grupo de regulação;\n• Agilidade na obtenção de parecer e vaga junto às operadoras e clínicas parceiras."
+      },
+      {
+        key: "referencias",
+        title: "12. Referências bibliográficas",
+        content: "• Documentos internos: Protocolo de Internação de Urgência e POP de Risco Iminente de Vida.\n• BRASIL. Lei nº 10.216, de 6 de abril de 2001 (Direitos das pessoas portadoras de transtornos mentais e exigência de laudo médico para internação).\n• BRASIL. ANVISA. Resolução RDC nº 36, de 25 de julho de 2013 (Segurança do Paciente em Serviços de Saúde).\n• CONSELHO FEDERAL DE MEDICINA. Resolução CFM nº 2.057, de 20 de setembro de 2013 (Critérios assistenciais e de segurança em Psiquiatria)."
+      }
+    ];
+
+    const STORAGE_CASES_KEY = "pop_psiq_cases_v1";
+    const STORAGE_POP_KEY = "pop_psiq_doc_v1";
+
+    let popEditMode = false;
+    let wizardState = {
+      isPsychiatric: null,
+      lifeRisk: null,
+      isProasa: null,
+      isSaudeCaixa: null
+    };
+
+    // =========================================================
+    // UTILITÁRIOS
+    // =========================================================
+    function escapeHTML(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      toast.textContent = msg;
+      toast.classList.add("show");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+    }
+
+    function copyText(text) {
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => showToast("Copiado para a área de transferência!"));
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.left = "-9999px";
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Copiado para a área de transferência!");
+      }
+    }
+
+    // =========================================================
+    // NAVEGAÇÃO POR ABAS
+    // =========================================================
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // =========================================================
+    // LÓGICA DO ASSISTENTE (FLUXOGRAMA)
+    // =========================================================
+    function hideAllWizardBranches() {
+      [
+        "outcome-padrao", "step-2", "outcome-risco", "step-3",
+        "flow-proasa", "flow-externo", "subflow-voodaliberdade", "subflow-saudecaixa"
+      ].forEach((id) => document.getElementById(id).classList.add("hidden"));
+    }
+
+    function clearSelectionClasses(ids) {
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        el.classList.remove("selected", "selected-danger");
+      });
+    }
+
+    function setPsychiatric(isPsiq) {
+      wizardState.isPsychiatric = isPsiq;
+      wizardState.lifeRisk = null;
+      wizardState.isProasa = null;
+      wizardState.isSaudeCaixa = null;
+
+      clearSelectionClasses(["btn-psiq-sim", "btn-psiq-nao", "btn-risco-sim", "btn-risco-nao", "btn-proasa-sim", "btn-proasa-nao", "btn-caixa-nao", "btn-caixa-sim"]);
+      hideAllWizardBranches();
+
+      if (isPsiq) {
+        document.getElementById("btn-psiq-sim").classList.add("selected");
+        document.getElementById("step-2").classList.remove("hidden");
+      } else {
+        document.getElementById("btn-psiq-nao").classList.add("selected");
+        document.getElementById("outcome-padrao").classList.remove("hidden");
+      }
+    }
+
+    function setLifeRisk(hasRisk) {
+      wizardState.lifeRisk = hasRisk;
+      wizardState.isProasa = null;
+      wizardState.isSaudeCaixa = null;
+
+      clearSelectionClasses(["btn-risco-sim", "btn-risco-nao", "btn-proasa-sim", "btn-proasa-nao", "btn-caixa-nao", "btn-caixa-sim"]);
+      ["outcome-risco", "step-3", "flow-proasa", "flow-externo", "subflow-voodaliberdade", "subflow-saudecaixa"]
+        .forEach((id) => document.getElementById(id).classList.add("hidden"));
+
+      if (hasRisk) {
+        document.getElementById("btn-risco-sim").classList.add("selected-danger");
+        document.getElementById("outcome-risco").classList.remove("hidden");
+      } else {
+        document.getElementById("btn-risco-nao").classList.add("selected");
+        document.getElementById("step-3").classList.remove("hidden");
+      }
+    }
+
+    function setProasa(isProasa) {
+      wizardState.isProasa = isProasa;
+      wizardState.isSaudeCaixa = null;
+
+      clearSelectionClasses(["btn-proasa-sim", "btn-proasa-nao", "btn-caixa-nao", "btn-caixa-sim"]);
+      ["flow-proasa", "flow-externo", "subflow-voodaliberdade", "subflow-saudecaixa"]
+        .forEach((id) => document.getElementById(id).classList.add("hidden"));
+
+      if (isProasa) {
+        document.getElementById("btn-proasa-sim").classList.add("selected");
+        document.getElementById("flow-proasa").classList.remove("hidden");
+      } else {
+        document.getElementById("btn-proasa-nao").classList.add("selected");
+        document.getElementById("flow-externo").classList.remove("hidden");
+      }
+    }
+
+    function setSaudeCaixa(isCaixa) {
+      wizardState.isSaudeCaixa = isCaixa;
+      clearSelectionClasses(["btn-caixa-nao", "btn-caixa-sim"]);
+      document.getElementById("subflow-voodaliberdade").classList.add("hidden");
+      document.getElementById("subflow-saudecaixa").classList.add("hidden");
+
+      if (isCaixa) {
+        document.getElementById("btn-caixa-sim").classList.add("selected");
+        document.getElementById("subflow-saudecaixa").classList.remove("hidden");
+      } else {
+        document.getElementById("btn-caixa-nao").classList.add("selected");
+        document.getElementById("subflow-voodaliberdade").classList.remove("hidden");
+      }
+    }
+
+    function resetWizard() {
+      wizardState = { isPsychiatric: null, lifeRisk: null, isProasa: null, isSaudeCaixa: null };
+      clearSelectionClasses(["btn-psiq-sim", "btn-psiq-nao", "btn-risco-sim", "btn-risco-nao", "btn-proasa-sim", "btn-proasa-nao", "btn-caixa-nao", "btn-caixa-sim"]);
+      hideAllWizardBranches();
+      document.getElementById("wiz-patient").value = "";
+      document.getElementById("wiz-doctor").value = "";
+      document.getElementById("wiz-protocolo").value = "";
+      document.getElementById("wiz-email-operadora").value = "";
+      ["chk-guia-psiq", "chk-laudo", "chk-no-virtual", "chk-proasa-email", "chk-proasa-grupo", "chk-proasa-clinicas", "chk-proasa-ps"]
+        .forEach((id) => (document.getElementById(id).checked = false));
+      showToast("Fluxo reiniciado.");
+    }
+
+    function prepareMailto(target) {
+      const patient = document.getElementById("wiz-patient").value.trim() || "[IDENTIFICAÇÃO DO PACIENTE]";
+      const doctor = document.getElementById("wiz-doctor").value.trim() || "[MÉDICO SOLICITANTE]";
+      const protocol = document.getElementById("wiz-protocolo").value.trim();
+
+      let to = "";
+      let linkId = "";
+      let subject = `Solicitação de Internação Psiquiátrica - ${patient}`;
+      let body = `Prezados(as),\n\nEncaminhamos em anexo a guia com tipo de internação psiquiátrica, os documentos pessoais/convênio e o laudo médico para transferência do(a) paciente ${patient}.\nMédico solicitante: ${doctor}\n`;
+
+      if (target === "proasa") {
+        to = "remocao.pa@proasasaude.com.br,remocao@proasasaude.com.br";
+        linkId = "mailto-proasa";
+      } else if (target === "clinicas") {
+        to = "cleanlifeprimeadm@gmail.com,clinica@cpddr.com.br";
+        linkId = "mailto-clinicas";
+        if (protocol) body += `Número de Protocolo PROASA: ${protocol}\n`;
+      } else if (target === "voo") {
+        to = "centraldeleitos@voodeliberdade.com.br";
+        linkId = "mailto-voo";
+      } else if (target === "caixa") {
+        to = document.getElementById("wiz-email-operadora").value.trim();
+        linkId = "mailto-caixa";
+        subject = `Solicitação de Internação Psiquiátrica (Saúde Caixa) - ${patient}`;
+      }
+
+      body += `\nInformamos que, conforme Protocolo de Internação de Urgência, o paciente não foi internado em leito virtual e aguarda parecer no Pronto-Socorro.\n\nAtenciosamente,\nRegulação de Leitos / PS`;
+
+      document.getElementById(linkId).href = `mailto:${encodeURIComponent(to).replace(/%2C/g, ",")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+    }
+
+    function copyGroupMessage() {
+      const patient = document.getElementById("wiz-patient").value.trim() || "[IDENTIFICAÇÃO]";
+      const protocol = document.getElementById("wiz-protocolo").value.trim() || "[INFORMAR PROTOCOLO]";
+      const sector = document.getElementById("wiz-sector").value.trim() || "Pronto-Socorro (PS)";
+      const msg = `*REGULAÇÃO PSIQUIÁTRICA - GS/PROASA*\nPaciente/Atendimento: ${patient}\nOrigem: ${sector}\nProtocolo PROASA: ${protocol}\nStatus: Guia, documentos e laudo enviados à PROASA. Encaminhando às clínicas (Clean Life e New Life) para parecer.`;
+      copyText(msg);
+    }
+
+    // =========================================================
+    // PAINEL DE REGULAÇÃO (LOCALSTORAGE)
+    // =========================================================
+    function loadCases() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_CASES_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveCasesList(list) {
+      localStorage.setItem(STORAGE_CASES_KEY, JSON.stringify(list));
+      renderCases();
+    }
+
+    function saveCase(flowType, status) {
+      const patient = document.getElementById("wiz-patient").value.trim();
+      if (!patient) {
+        showToast("Informe a identificação/iniciais do paciente antes de salvar.");
+        document.getElementById("wiz-patient").focus();
+        return;
+      }
+
+      const cases = loadCases();
+      cases.unshift({
+        id: Date.now().toString(),
+        createdAt: new Date().toLocaleString("pt-BR"),
+        patient,
+        doctor: document.getElementById("wiz-doctor").value.trim() || "-",
+        sector: document.getElementById("wiz-sector").value.trim() || "PS",
+        flowType,
+        protocol: document.getElementById("wiz-protocolo").value.trim() || "-",
+        status
+      });
+
+      saveCasesList(cases);
+      showToast("Solicitação registrada no Painel de Regulação!");
+    }
+
+    function updateCaseStatus(id, newStatus) {
+      const cases = loadCases();
+      const idx = cases.findIndex((c) => c.id === id);
+      if (idx !== -1) {
+        cases[idx].status = newStatus;
+        saveCasesList(cases);
+        showToast("Status atualizado.");
+      }
+    }
+
+    function deleteCase(id) {
+      const cases = loadCases().filter((c) => c.id !== id);
+      saveCasesList(cases);
+      showToast("Registro removido.");
+    }
+
+    function clearAllCases() {
+      if (confirm("Deseja realmente apagar todos os registros do painel?")) {
+        saveCasesList([]);
+        showToast("Painel limpo.");
+      }
+    }
+
+    function getStatusBadgeClass(status) {
+      if (status.includes("Risco")) return "badge-danger";
+      if (status.includes("Finalizado") || status.includes("PS Comunicado")) return "badge-success";
+      if (status.includes("Aguardando")) return "badge-warning";
+      return "badge-info";
+    }
+
+    function renderCases() {
+      const all = loadCases();
+      document.getElementById("case-count").textContent = all.length;
+
+      const search = (document.getElementById("filter-search").value || "").toLowerCase();
+      const statusFilter = document.getElementById("filter-status").value;
+
+      const filtered = all.filter((c) => {
+        const matchesSearch =
+          c.patient.toLowerCase().includes(search) ||
+          c.doctor.toLowerCase().includes(search) ||
+          c.protocol.toLowerCase().includes(search) ||
+          c.flowType.toLowerCase().includes(search);
+        const matchesStatus = !statusFilter || c.status === statusFilter;
+        return matchesSearch && matchesStatus;
+      });
+
+      const tbody = document.getElementById("cases-tbody");
+      if (filtered.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center; color:var(--muted); padding:24px;">Nenhum registro encontrado. Utilize a aba "1. Assistente de Fluxo" para registrar uma solicitação.</td></tr>`;
+        return;
+      }
+
+      const statusOptions = [
+        "Aguardando Protocolo",
+        "Enviado ao Grupo / Clínicas",
+        "Aguardando Parecer",
+        "Enviado à Clínica",
+        "Enviado à Operadora",
+        "PS Comunicado / Finalizado",
+        "Risco Iminente",
+        "Finalizado"
+      ];
+
+      tbody.innerHTML = filtered.map((c) => `
+        <tr>
+          <td style="white-space:nowrap;">${escapeHTML(c.createdAt)}</td>
+          <td>
+            <strong>${escapeHTML(c.patient)}</strong><br>
+            <small style="color:var(--muted);">Médico: ${escapeHTML(c.doctor)} | Origem: ${escapeHTML(c.sector)}</small>
+          </td>
+          <td>${escapeHTML(c.flowType)}</td>
+          <td><code>${escapeHTML(c.protocol)}</code></td>
+          <td>
+            <span class="badge ${getStatusBadgeClass(c.status)}" style="margin-bottom:5px;">${escapeHTML(c.status)}</span><br>
+            <select style="font-size:0.78rem; padding:4px 6px;" onchange="updateCaseStatus('${c.id}', this.value)">
+              ${statusOptions.map((opt) => `<option value="${opt}" ${opt === c.status ? "selected" : ""}>${opt}</option>`).join("")}
+            </select>
+          </td>
+          <td>
+            <button class="btn btn-outline btn-sm" onclick="deleteCase('${c.id}')" style="color:var(--danger);">Excluir</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    function exportCSV() {
+      const cases = loadCases();
+      if (!cases.length) {
+        showToast("Não há registros para exportar.");
+        return;
+      }
+      const headers = ["Data/Hora", "Paciente", "Medico", "Origem", "Fluxo/Convenio", "Protocolo", "Status"];
+      const rows = cases.map((c) =>
+        [c.createdAt, c.patient, c.doctor, c.sector, c.flowType, c.protocol, c.status]
+          .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+          .join(";")
+      );
+      const csv = "\uFEFF" + [headers.join(";"), ...rows].join("\n");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `regulacao-psiquiatrica-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // =========================================================
+    // DOCUMENTO POP (12 ITENS EDITÁVEIS)
+    // =========================================================
+    function loadPopData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_POP_KEY));
+        return Array.isArray(saved) && saved.length === 12 ? saved : DEFAULT_POP;
+      } catch {
+        return DEFAULT_POP;
+      }
+    }
+
+    function renderPopSections() {
+      const data = loadPopData();
+      const container = document.getElementById("pop-sections-container");
+
+      container.innerHTML = data.map((item, idx) => `
+        <div class="pop-section">
+          <h4>${escapeHTML(item.title)}</h4>
+          ${popEditMode
+            ? `<textarea rows="4" data-pop-index="${idx}" oninput="savePopField(${idx}, this.value)">${escapeHTML(item.content)}</textarea>`
+            : `<div class="pop-content">${escapeHTML(item.content)}</div>`
+          }
+        </div>
+      `).join("");
+    }
+
+    function savePopField(index, value) {
+      const data = loadPopData();
+      data[index].content = value;
+      localStorage.setItem(STORAGE_POP_KEY, JSON.stringify(data));
+    }
+
+    function togglePopEdit() {
+      popEditMode = !popEditMode;
+      const btn = document.getElementById("btn-toggle-edit-pop");
+      const resetBtn = document.getElementById("btn-reset-pop");
+      btn.textContent = popEditMode ? "Concluir Edição" : "Editar Campos do POP";
+      btn.className = popEditMode ? "btn btn-success btn-sm" : "btn btn-outline btn-sm";
+      resetBtn.classList.toggle("hidden", !popEditMode);
+      renderPopSections();
+    }
+
+    function resetPopDefault() {
+      if (confirm("Restaurar todos os 12 campos do POP para o texto original?")) {
+        localStorage.removeItem(STORAGE_POP_KEY);
+        renderPopSections();
+        showToast("POP restaurado para o padrão original.");
+      }
+    }
+
+    // Inicialização
+    renderCases();
+    renderPopSections();
+  </script>
+</body>
+</html>

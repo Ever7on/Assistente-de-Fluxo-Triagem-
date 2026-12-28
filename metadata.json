@@ -1,0 +1,6 @@
+{
+  "name": "RegulaPOP — Sistema de Procedimento Operacional Padrão",
+  "description": "Sistema hospitalar de Procedimento Operacional Padrão (POP) com os 12 itens obrigatórios, guia interativo do fluxograma de internação psiquiátrica, diretório de regulação e impressão oficial.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
