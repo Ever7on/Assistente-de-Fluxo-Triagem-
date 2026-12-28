@@ -104,6 +104,15 @@ export async function saveCloudPopDocument(
   }
 }
 
+export async function deleteCloudPopDocument(popId: string): Promise<void> {
+  const path = `pops/${popId}`;
+  try {
+    await deleteDoc(doc(db, 'pops', popId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function createCloudCase(
   ownerId: string,
   input: NewRegulationCaseInput

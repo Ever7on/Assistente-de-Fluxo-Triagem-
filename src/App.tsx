@@ -24,6 +24,7 @@ import {
   clearCloudCases,
   createCloudCase,
   deleteCloudCase,
+  deleteCloudPopDocument,
   mapTimestampToDate,
   saveCloudPopDocument,
   updateCloudCaseStatus,
@@ -32,13 +33,42 @@ import type {
   CaseStatus,
   NewRegulationCaseInput,
   PopContentFields,
+  PopDocument,
   RegulationCase,
 } from './types/pop';
 
-type ActiveTab = 'wizard' | 'painel' | 'pop' | 'contatos';
+type ActiveTab = 'pop' | 'wizard' | 'painel' | 'contatos';
 
 const STORAGE_CASES_KEY = 'pop_psiq_cases_v2';
-const STORAGE_POP_KEY = 'pop_psiq_doc_v2';
+const STORAGE_POP_DRAFT_KEY = 'pop_psiq_form_draft_v3';
+const STORAGE_SAVED_POPS_KEY = 'pop_psiq_saved_pops_v1';
+
+function createBlankPopFields(): PopContentFields {
+  const today = new Date();
+  const dateLabel = `${String(today.getDate()).padStart(2, '0')}/${String(
+    today.getMonth() + 1
+  ).padStart(2, '0')}/${today.getFullYear()}`;
+  return {
+    codigo: 'POP-001',
+    versao: '1.0',
+    status: 'vigente',
+    setor: 'Pronto-Socorro (PS) / Núcleo Interno de Regulação (NIR)',
+    dataVigencia: dateLabel,
+    incluirFluxogramaAnexo: false,
+    nomeAtividade: '',
+    finalidade: '',
+    executante: '',
+    indicacao: '',
+    quando: '',
+    onde: '',
+    riscos: '',
+    material: '',
+    procedimento: '',
+    observacoes: '',
+    resultadosEsperados: '',
+    referenciasBibliograficas: '',
+  };
+}
 
 function loadLocalCases(): RegulationCase[] {
   try {
@@ -50,19 +80,29 @@ function loadLocalCases(): RegulationCase[] {
   }
 }
 
-function loadLocalPopFields(): PopContentFields {
+function loadLocalPopDraft(): PopContentFields {
   try {
-    const raw = localStorage.getItem(STORAGE_POP_KEY);
-    if (!raw) return DEFAULT_POP_FIELDS;
+    const raw = localStorage.getItem(STORAGE_POP_DRAFT_KEY);
+    if (!raw) return createBlankPopFields();
     const parsed = JSON.parse(raw);
-    return { ...DEFAULT_POP_FIELDS, ...parsed };
+    return { ...createBlankPopFields(), ...parsed };
   } catch {
-    return DEFAULT_POP_FIELDS;
+    return createBlankPopFields();
+  }
+}
+
+function loadLocalSavedPops(): PopDocument[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_SAVED_POPS_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
   }
 }
 
 function PopRegulationSystem() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('wizard');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('pop');
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
 
@@ -70,8 +110,10 @@ function PopRegulationSystem() {
   const [cloudCases, setCloudCases] = useState<RegulationCase[]>([]);
   const [loadingCloudCases, setLoadingCloudCases] = useState(false);
 
-  const [popFields, setPopFields] = useState<PopContentFields>(() => loadLocalPopFields());
-  const [cloudPopId, setCloudPopId] = useState<string | null>(null);
+  const [popFields, setPopFields] = useState<PopContentFields>(() => loadLocalPopDraft());
+  const [localSavedPops, setLocalSavedPops] = useState<PopDocument[]>(() => loadLocalSavedPops());
+  const [cloudSavedPops, setCloudSavedPops] = useState<PopDocument[]>([]);
+  const [activeSavedPopId, setActiveSavedPopId] = useState<string | null>(null);
 
   const [isBusy, setIsBusy] = useState(false);
   const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
@@ -80,7 +122,7 @@ function PopRegulationSystem() {
     setToast({ text, tone });
     setTimeout(() => {
       setToast((curr) => (curr?.text === text ? null : curr));
-    }, 2800);
+    }, 3000);
   };
 
   const copyText = (text: string, label = 'Copiado para a área de transferência!') => {
@@ -160,53 +202,55 @@ function PopRegulationSystem() {
     return unsubscribe;
   }, [authReady, uid]);
 
-  // Live Firestore sync for user's POP document when signed in
+  // Live Firestore sync for saved POPs when signed in
   useEffect(() => {
     if (!authReady || !uid) {
-      setCloudPopId(null);
+      setCloudSavedPops([]);
       return;
     }
 
     const popsQuery = query(
       collection(db, 'pops'),
       where('ownerId', '==', uid),
-      limit(10)
+      limit(50)
     );
 
     const unsubscribe = onSnapshot(
       popsQuery,
       (snapshot) => {
-        if (snapshot.docs.length > 0) {
-          const docSnap = snapshot.docs[0];
+        const docs: PopDocument[] = snapshot.docs.map((docSnap) => {
           const data = docSnap.data();
-          setCloudPopId(docSnap.id);
-          setPopFields({
-            codigo: String(data.codigo ?? DEFAULT_POP_FIELDS.codigo),
-            versao: String(data.versao ?? DEFAULT_POP_FIELDS.versao),
+          return {
+            id: docSnap.id,
+            ownerId: String(data.ownerId ?? uid),
+            codigo: String(data.codigo ?? 'POP-001'),
+            versao: String(data.versao ?? '1.0'),
             status: (data.status as PopContentFields['status']) || 'vigente',
-            setor: String(data.setor ?? DEFAULT_POP_FIELDS.setor),
-            dataVigencia: String(data.dataVigencia ?? DEFAULT_POP_FIELDS.dataVigencia),
-            nomeAtividade: String(data.nomeAtividade ?? DEFAULT_POP_FIELDS.nomeAtividade),
-            finalidade: String(data.finalidade ?? DEFAULT_POP_FIELDS.finalidade),
-            executante: String(data.executante ?? DEFAULT_POP_FIELDS.executante),
-            indicacao: String(data.indicacao ?? DEFAULT_POP_FIELDS.indicacao),
-            quando: String(data.quando ?? DEFAULT_POP_FIELDS.quando),
-            onde: String(data.onde ?? DEFAULT_POP_FIELDS.onde),
-            riscos: String(data.riscos ?? DEFAULT_POP_FIELDS.riscos),
-            material: String(data.material ?? DEFAULT_POP_FIELDS.material),
-            procedimento: String(data.procedimento ?? DEFAULT_POP_FIELDS.procedimento),
-            observacoes: String(data.observacoes ?? DEFAULT_POP_FIELDS.observacoes),
-            resultadosEsperados: String(
-              data.resultadosEsperados ?? DEFAULT_POP_FIELDS.resultadosEsperados
-            ),
-            referenciasBibliograficas: String(
-              data.referenciasBibliograficas ?? DEFAULT_POP_FIELDS.referenciasBibliograficas
-            ),
+            setor: String(data.setor ?? ''),
+            dataVigencia: String(data.dataVigencia ?? ''),
+            nomeAtividade: String(data.nomeAtividade ?? ''),
+            finalidade: String(data.finalidade ?? ''),
+            executante: String(data.executante ?? ''),
+            indicacao: String(data.indicacao ?? ''),
+            quando: String(data.quando ?? ''),
+            onde: String(data.onde ?? ''),
+            riscos: String(data.riscos ?? ''),
+            material: String(data.material ?? ''),
+            procedimento: String(data.procedimento ?? ''),
+            observacoes: String(data.observacoes ?? ''),
+            resultadosEsperados: String(data.resultadosEsperados ?? ''),
+            referenciasBibliograficas: String(data.referenciasBibliograficas ?? ''),
             incluirFluxogramaAnexo: Boolean(data.incluirFluxogramaAnexo ?? true),
-          });
-        } else {
-          setCloudPopId(null);
-        }
+            createdAt: mapTimestampToDate(data.createdAt),
+            updatedAt: mapTimestampToDate(data.updatedAt),
+          };
+        });
+        docs.sort((a, b) => {
+          const tA = a.updatedAt ? a.updatedAt.getTime() : 0;
+          const tB = b.updatedAt ? b.updatedAt.getTime() : 0;
+          return tB - tA;
+        });
+        setCloudSavedPops(docs);
       },
       (error) => {
         handleFirestoreError(error, OperationType.LIST, 'pops');
@@ -221,6 +265,11 @@ function PopRegulationSystem() {
     [user, cloudCases, localCases]
   );
 
+  const savedPops = useMemo(
+    () => (user ? cloudSavedPops : localSavedPops),
+    [user, cloudSavedPops, localSavedPops]
+  );
+
   const persistLocalCases = (next: RegulationCase[]) => {
     setLocalCases(next);
     try {
@@ -230,9 +279,28 @@ function PopRegulationSystem() {
     }
   };
 
+  const persistLocalSavedPops = (next: PopDocument[]) => {
+    setLocalSavedPops(next);
+    try {
+      localStorage.setItem(STORAGE_SAVED_POPS_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
+  const persistPopDraft = (next: PopContentFields) => {
+    setPopFields(next);
+    try {
+      localStorage.setItem(STORAGE_POP_DRAFT_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage quota errors
+    }
+  };
+
   const handleSignIn = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
+      setActiveSavedPopId(null);
       showToast('Sincronização em nuvem ativada.');
     } catch (error) {
       const msg = error instanceof Error ? error.message : '';
@@ -249,6 +317,7 @@ function PopRegulationSystem() {
 
   const handleSignOut = async () => {
     await signOut(auth);
+    setActiveSavedPopId(null);
     showToast('Modo local reativado.');
   };
 
@@ -303,46 +372,97 @@ function PopRegulationSystem() {
   };
 
   const handlePopFieldChange = (key: keyof PopContentFields, value: string) => {
-    const updated = { ...popFields, [key]: value };
-    setPopFields(updated);
+    persistPopDraft({ ...popFields, [key]: value });
+  };
+
+  const handleSavePop = async () => {
+    if (!popFields.nomeAtividade.trim()) {
+      showToast('Preencha pelo menos o item "1. Nome da atividade" antes de salvar.', 'error');
+      return;
+    }
+
+    setIsBusy(true);
     try {
-      localStorage.setItem(STORAGE_POP_KEY, JSON.stringify(updated));
-    } catch {
-      // Ignore storage error
+      if (user) {
+        const savedId = await saveCloudPopDocument(user.uid, activeSavedPopId, popFields);
+        setActiveSavedPopId(savedId);
+        showToast(`POP "${popFields.codigo}" salvo na nuvem com sucesso!`);
+      } else {
+        const now = new Date();
+        if (activeSavedPopId) {
+          const next = localSavedPops.map((item) =>
+            item.id === activeSavedPopId
+              ? { ...item, ...popFields, updatedAt: now }
+              : item
+          );
+          persistLocalSavedPops(next);
+          showToast(`POP "${popFields.codigo}" atualizado com sucesso!`);
+        } else {
+          const newId = `pop-${Date.now()}`;
+          const newDoc: PopDocument = {
+            id: newId,
+            ownerId: 'local',
+            ...popFields,
+            createdAt: now,
+            updatedAt: now,
+          };
+          persistLocalSavedPops([newDoc, ...localSavedPops]);
+          setActiveSavedPopId(newId);
+          showToast(`POP "${popFields.codigo}" salvo na biblioteca!`);
+        }
+      }
+    } finally {
+      setIsBusy(false);
     }
   };
 
-  const handleFinishPopEdit = async () => {
+  const handleNewBlankPop = () => {
+    setActiveSavedPopId(null);
+    persistPopDraft(createBlankPopFields());
+    showToast('Formulário limpo pronto para preencher um novo POP.');
+  };
+
+  const handleLoadFlowchartTemplate = () => {
+    setActiveSavedPopId(null);
+    persistPopDraft(DEFAULT_POP_FIELDS);
+    showToast('Modelo padrão de Internação Psiquiátrica preenchido nos 12 itens.');
+  };
+
+  const handleSelectSavedPop = (pop: PopDocument) => {
+    setActiveSavedPopId(pop.id);
+    persistPopDraft({
+      codigo: pop.codigo,
+      versao: pop.versao,
+      status: pop.status,
+      setor: pop.setor,
+      dataVigencia: pop.dataVigencia,
+      nomeAtividade: pop.nomeAtividade,
+      finalidade: pop.finalidade,
+      executante: pop.executante,
+      indicacao: pop.indicacao,
+      quando: pop.quando,
+      onde: pop.onde,
+      riscos: pop.riscos,
+      material: pop.material,
+      procedimento: pop.procedimento,
+      observacoes: pop.observacoes,
+      resultadosEsperados: pop.resultadosEsperados,
+      referenciasBibliograficas: pop.referenciasBibliograficas,
+      incluirFluxogramaAnexo: pop.incluirFluxogramaAnexo,
+    });
+    showToast(`POP "${pop.codigo}" carregado no formulário.`);
+  };
+
+  const handleDeleteSavedPop = async (popId: string) => {
     if (user) {
-      setIsBusy(true);
-      try {
-        const savedId = await saveCloudPopDocument(user.uid, cloudPopId, popFields);
-        setCloudPopId(savedId);
-        showToast('Alterações do POP salvas na nuvem.');
-      } finally {
-        setIsBusy(false);
-      }
+      await deleteCloudPopDocument(popId);
     } else {
-      showToast('Alterações do POP salvas localmente.');
+      persistLocalSavedPops(localSavedPops.filter((p) => p.id !== popId));
     }
-  };
-
-  const handleResetPopDefault = async () => {
-    setPopFields(DEFAULT_POP_FIELDS);
-    try {
-      localStorage.removeItem(STORAGE_POP_KEY);
-    } catch {
-      // Ignore storage error
+    if (activeSavedPopId === popId) {
+      setActiveSavedPopId(null);
     }
-    if (user && cloudPopId) {
-      setIsBusy(true);
-      try {
-        await saveCloudPopDocument(user.uid, cloudPopId, DEFAULT_POP_FIELDS);
-      } finally {
-        setIsBusy(false);
-      }
-    }
-    showToast('POP restaurado para o padrão original.');
+    showToast('POP removido da biblioteca.');
   };
 
   return (
@@ -392,12 +512,12 @@ function PopRegulationSystem() {
         <div className="max-w-[1180px] mx-auto px-4 md:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
           {(
             [
-              { id: 'wizard', label: '1. Assistente de Fluxo (Triagem)' },
+              { id: 'pop', label: '1. Formulário POP (12 Itens)' },
+              { id: 'wizard', label: '2. Assistente de Fluxo (Triagem)' },
               {
                 id: 'painel',
-                label: `2. Painel de Regulação (${activeCases.length})`,
+                label: `3. Painel de Regulação (${activeCases.length})`,
               },
-              { id: 'pop', label: '3. Documento POP Oficial (12 Itens)' },
               { id: 'contatos', label: '4. Contatos e Modelos' },
             ] as const
           ).map((tab) => {
@@ -434,8 +554,26 @@ function PopRegulationSystem() {
           </span>
         </div>
 
+        <div className={activeTab === 'pop' ? 'block' : 'hidden print-only'}>
+          <OfficialPopView
+            popFields={popFields}
+            activeSavedPopId={activeSavedPopId}
+            savedPops={savedPops}
+            onChangeField={handlePopFieldChange}
+            onSavePop={handleSavePop}
+            onNewBlankPop={handleNewBlankPop}
+            onLoadFlowchartTemplate={handleLoadFlowchartTemplate}
+            onSelectSavedPop={handleSelectSavedPop}
+            onDeleteSavedPop={handleDeleteSavedPop}
+            onOpenWizard={() => setActiveTab('wizard')}
+            isSaving={isBusy}
+          />
+        </div>
+
         <div className={activeTab === 'wizard' ? 'block no-print' : 'hidden'}>
           <FlowWizardView
+            popFields={popFields}
+            onOpenPop={() => setActiveTab('pop')}
             onSaveCase={handleSaveCase}
             onCopyText={copyText}
             onNotify={showToast}
@@ -452,16 +590,6 @@ function PopRegulationSystem() {
             onClearAll={handleClearAllCases}
             onGoToWizard={() => setActiveTab('wizard')}
             onNotify={showToast}
-          />
-        </div>
-
-        <div className={activeTab === 'pop' ? 'block' : 'hidden print-only'}>
-          <OfficialPopView
-            popFields={popFields}
-            onChangeField={handlePopFieldChange}
-            onFinishEdit={handleFinishPopEdit}
-            onResetDefault={handleResetPopDefault}
-            isSaving={isBusy}
           />
         </div>
 

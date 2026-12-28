@@ -1,14 +1,12 @@
 import type { PopContentFields } from '../types/pop';
 
-export const FLOWCHART_IMAGE_PATH = `${import.meta.env.BASE_URL}assets/aistudio/WhatsApp_Image_2026-12-28_at_16.17.02_604c0a0b.jpeg`;
-
 export const DEFAULT_POP_FIELDS: PopContentFields = {
   codigo: 'POP-REG-001',
   versao: '1.0',
   status: 'vigente',
   setor: 'Pronto-Socorro (PS) / Núcleo Interno de Regulação (NIR)',
   dataVigencia: '28/12/2026',
-  incluirFluxogramaAnexo: true,
+  incluirFluxogramaAnexo: false,
   nomeAtividade:
     'Regulação, Solicitação e Fluxo de Transferência para Internação de Paciente Psiquiátrico (GS/PROASA e Convênios Externos).',
   finalidade:

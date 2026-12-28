@@ -1,7 +1,10 @@
 import React, { useRef, useState } from 'react';
 import {
   AlertTriangle,
+  BookOpen,
   Check,
+  ChevronDown,
+  ChevronUp,
   Copy,
   ExternalLink,
   Mail,
@@ -10,12 +13,16 @@ import {
   X,
 } from 'lucide-react';
 import {
+  POP_TWELVE_SECTIONS,
   PROASA_WIZARD_STATUS_OPTIONS,
   type CaseStatus,
   type NewRegulationCaseInput,
+  type PopContentFields,
 } from '../types/pop';
 
 interface FlowWizardViewProps {
+  popFields: PopContentFields;
+  onOpenPop: () => void;
   onSaveCase: (input: NewRegulationCaseInput) => Promise<void>;
   onCopyText: (text: string, label?: string) => void;
   onNotify: (message: string, tone?: 'ok' | 'error') => void;
@@ -30,6 +37,8 @@ interface EmailModalDraft {
 }
 
 export function FlowWizardView({
+  popFields,
+  onOpenPop,
   onSaveCase,
   onCopyText,
   onNotify,
@@ -61,6 +70,8 @@ export function FlowWizardView({
 
   const [copiedBtn, setCopiedBtn] = useState<string | null>(null);
   const [emailModal, setEmailModal] = useState<EmailModalDraft | null>(null);
+  const [showPopReference, setShowPopReference] = useState(false);
+  const [selectedRefKey, setSelectedRefKey] = useState<keyof PopContentFields>('nomeAtividade');
 
   const toggleCheck = (key: keyof typeof checks) => {
     setChecks((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -210,19 +221,87 @@ export function FlowWizardView({
             Assistente Guiado — Solicitação de Internação
           </h2>
           <p className="text-xs text-slate-500 mt-0.5">
-            Siga as decisões do fluxograma institucional para triagem, envio de documentação e
-            registro no painel.
+            POP Vinculado: <strong className="text-slate-700">{popFields.codigo}</strong> ·{' '}
+            {popFields.nomeAtividade}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleReset}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:border-[#0F4C81] hover:text-[#0F4C81] rounded-md transition-colors whitespace-nowrap shrink-0"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          Reiniciar Fluxo
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowPopReference((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[#0F4C81] bg-[#E0F2FE]/60 border border-[#0F4C81]/30 hover:bg-[#E0F2FE] rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            <BookOpen className="w-3.5 h-3.5" />
+            Consulta Rápida POP (12 Itens)
+            {showPopReference ? (
+              <ChevronUp className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:border-[#0F4C81] hover:text-[#0F4C81] rounded-md transition-colors whitespace-nowrap shrink-0"
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            Reiniciar Fluxo
+          </button>
+        </div>
       </div>
+
+      {/* Integrated 12-Item POP Quick Reference Drawer */}
+      {showPopReference && (
+        <div className="border border-slate-200 rounded-lg bg-slate-50 p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#0F4C81]">
+              Referência Integrada — Todos os 12 Itens do POP ({popFields.codigo})
+            </span>
+            <button
+              type="button"
+              onClick={onOpenPop}
+              className="text-xs font-semibold text-[#0F4C81] hover:underline whitespace-nowrap"
+            >
+              Abrir documento completo / editar
+            </button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {POP_TWELVE_SECTIONS.map((sec) => {
+              const active = selectedRefKey === sec.key;
+              return (
+                <button
+                  key={sec.key}
+                  type="button"
+                  onClick={() => setSelectedRefKey(sec.key)}
+                  className={`px-2.5 py-1 text-xs font-medium rounded border transition-colors whitespace-nowrap ${
+                    active
+                      ? 'bg-[#0F4C81] text-white border-[#0F4C81]'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-[#0F4C81] hover:text-[#0F4C81]'
+                  }`}
+                >
+                  {sec.number}. {sec.label}
+                </button>
+              );
+            })}
+          </div>
+          {(() => {
+            const activeSec =
+              POP_TWELVE_SECTIONS.find((s) => s.key === selectedRefKey) ||
+              POP_TWELVE_SECTIONS[0];
+            return (
+              <div className="bg-white border border-slate-200 rounded-md p-3.5 space-y-1">
+                <div className="text-xs font-bold text-[#0F4C81]">
+                  {activeSec.number}. {activeSec.label}
+                </div>
+                <div className="text-xs text-slate-700 leading-relaxed whitespace-pre-wrap">
+                  {String(popFields[activeSec.key] ?? '').trim() ||
+                    'Ainda não preenchido no Formulário POP.'}
+                </div>
+              </div>
+            );
+          })()}
+        </div>
+      )}
 
       {/* Patient / Doctor / Sector Inputs */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

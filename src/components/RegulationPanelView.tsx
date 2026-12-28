@@ -211,7 +211,7 @@ export function RegulationPanelView({
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center space-y-3">
                     <p className="text-sm text-slate-500">
-                      Nenhum registro encontrado. Utilize a aba &ldquo;1. Assistente de Fluxo&rdquo;
+                      Nenhum registro encontrado. Utilize a aba &ldquo;2. Assistente de Fluxo&rdquo;
                       para registrar uma solicitação.
                     </p>
                     <button
