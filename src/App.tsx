@@ -236,7 +236,12 @@ function PopRegulationSystem() {
       showToast('Sincronização em nuvem ativada.');
     } catch (error) {
       const msg = error instanceof Error ? error.message : '';
-      if (!msg.includes('popup-closed-by-user')) {
+      if (msg.includes('unauthorized-domain')) {
+        showToast(
+          'Domínio não autorizado no Firebase Auth. O sistema continua funcionando normalmente em modo local.',
+          'error'
+        );
+      } else if (!msg.includes('popup-closed-by-user')) {
         showToast('Não foi possível entrar com o Google.', 'error');
       }
     }
