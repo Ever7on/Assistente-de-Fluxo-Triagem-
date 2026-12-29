@@ -1,136 +1,168 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import {
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
-import {
-  collection,
-  limit,
-  onSnapshot,
-  query,
-  where,
-} from 'firebase/firestore';
-import { Cloud, LogOut } from 'lucide-react';
-import { ContactsTemplatesView } from './components/ContactsTemplatesView';
+  Check,
+  Copy,
+  FileDown,
+  PenLine,
+  Printer,
+  RotateCcw,
+} from 'lucide-react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { FlowWizardView } from './components/FlowWizardView';
-import { OfficialPopView } from './components/OfficialPopView';
-import { RegulationPanelView } from './components/RegulationPanelView';
 import { DEFAULT_POP_FIELDS } from './data/defaultPop';
-import { auth, db, googleProvider, handleFirestoreError, OperationType } from './firebase';
 import {
-  clearCloudCases,
-  createCloudCase,
-  deleteCloudCase,
-  deleteCloudPopDocument,
-  mapTimestampToDate,
-  saveCloudPopDocument,
-  updateCloudCaseStatus,
-} from './services/popService';
-import type {
-  CaseStatus,
-  NewRegulationCaseInput,
-  PopContentFields,
-  PopDocument,
-  RegulationCase,
+  POP_FIELD_LIMITS,
+  POP_TWELVE_SECTIONS,
+  type PopContentFields,
 } from './types/pop';
 
-type ActiveTab = 'pop' | 'wizard' | 'painel' | 'contatos';
+const STORAGE_POP_DOC_KEY = 'pop_psiq_documento_oficial_v2';
 
-const STORAGE_CASES_KEY = 'pop_psiq_cases_v2';
-const STORAGE_POP_DRAFT_KEY = 'pop_psiq_form_draft_v3';
-const STORAGE_SAVED_POPS_KEY = 'pop_psiq_saved_pops_v1';
-
-function createBlankPopFields(): PopContentFields {
-  const today = new Date();
-  const dateLabel = `${String(today.getDate()).padStart(2, '0')}/${String(
-    today.getMonth() + 1
-  ).padStart(2, '0')}/${today.getFullYear()}`;
-  return {
-    codigo: 'POP-001',
-    versao: '1.0',
-    status: 'vigente',
-    setor: 'Pronto-Socorro (PS) / Núcleo Interno de Regulação (NIR)',
-    dataVigencia: dateLabel,
-    incluirFluxogramaAnexo: false,
-    nomeAtividade: '',
-    finalidade: '',
-    executante: '',
-    indicacao: '',
-    quando: '',
-    onde: '',
-    riscos: '',
-    material: '',
-    procedimento: '',
-    observacoes: '',
-    resultadosEsperados: '',
-    referenciasBibliograficas: '',
-  };
-}
-
-function loadLocalCases(): RegulationCase[] {
+function loadDocument(): PopContentFields {
   try {
-    const raw = localStorage.getItem(STORAGE_CASES_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
-function loadLocalPopDraft(): PopContentFields {
-  try {
-    const raw = localStorage.getItem(STORAGE_POP_DRAFT_KEY);
-    if (!raw) return createBlankPopFields();
+    const raw = localStorage.getItem(STORAGE_POP_DOC_KEY);
+    if (!raw) return DEFAULT_POP_FIELDS;
     const parsed = JSON.parse(raw);
-    return { ...createBlankPopFields(), ...parsed };
+    return { ...DEFAULT_POP_FIELDS, ...parsed };
   } catch {
-    return createBlankPopFields();
+    return DEFAULT_POP_FIELDS;
   }
 }
 
-function loadLocalSavedPops(): PopDocument[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_SAVED_POPS_KEY);
-    const parsed = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function PopRegulationSystem() {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('pop');
-  const [user, setUser] = useState<User | null>(null);
-  const [authReady, setAuthReady] = useState(false);
+function buildPlainTextDocument(doc: PopContentFields): string {
+  const header = [
+    'PROCEDIMENTO OPERACIONAL PADRÃO (POP)',
+    `Código: ${doc.codigo} | Versão: ${doc.versao} | Vigência: ${doc.dataVigencia}`,
+    `Área / Setor: ${doc.setor}`,
+    '='.repeat(72),
+    '',
+  ].join('\n');
 
-  const [localCases, setLocalCases] = useState<RegulationCase[]>(() => loadLocalCases());
-  const [cloudCases, setCloudCases] = useState<RegulationCase[]>([]);
-  const [loadingCloudCases, setLoadingCloudCases] = useState(false);
+  const sections = POP_TWELVE_SECTIONS.map((sec) => {
+    const content = String(doc[sec.key] ?? '').trim();
+    return `${sec.number}. ${sec.label.toUpperCase()}\n${content}\n`;
+  }).join('\n');
 
-  const [popFields, setPopFields] = useState<PopContentFields>(() => loadLocalPopDraft());
-  const [localSavedPops, setLocalSavedPops] = useState<PopDocument[]>(() => loadLocalSavedPops());
-  const [cloudSavedPops, setCloudSavedPops] = useState<PopDocument[]>([]);
-  const [activeSavedPopId, setActiveSavedPopId] = useState<string | null>(null);
+  return `${header}${sections}`;
+}
 
-  const [isBusy, setIsBusy] = useState(false);
-  const [toast, setToast] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
+function buildWordHtmlDocument(doc: PopContentFields): string {
+  const sectionsHtml = POP_TWELVE_SECTIONS.map((sec) => {
+    const raw = String(doc[sec.key] ?? '').trim();
+    const formatted = escapeHtml(raw).replace(/\n/g, '<br/>');
+    return `
+      <tr>
+        <td colspan="4" style="background:#EEF4FA;color:#0F4C81;font-weight:bold;padding:8px 10px;border:1px solid #334155;font-size:10.5pt;">
+          ${sec.number}. ${escapeHtml(sec.label)}
+        </td>
+      </tr>
+      <tr>
+        <td colspan="4" style="padding:10px 12px;border:1px solid #334155;font-size:10pt;line-height:1.5;color:#0F172A;">
+          ${formatted}
+        </td>
+      </tr>
+    `;
+  }).join('');
 
-  const showToast = (text: string, tone: 'ok' | 'error' = 'ok') => {
-    setToast({ text, tone });
+  return `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <title>${escapeHtml(doc.codigo)} - ${escapeHtml(doc.nomeAtividade)}</title>
+  <style>
+    @page { size: A4 portrait; margin: 1.5cm; }
+    body { font-family: Arial, Calibri, sans-serif; color: #0F172A; margin: 0; }
+    table { width: 100%; border-collapse: collapse; }
+  </style>
+</head>
+<body>
+  <table>
+    <tr>
+      <td colspan="3" style="background:#0F4C81;color:#FFFFFF;font-weight:bold;font-size:13pt;padding:12px;border:1px solid #0F4C81;">
+        PROCEDIMENTO OPERACIONAL PADRÃO (POP)
+      </td>
+      <td style="background:#0F4C81;color:#FFFFFF;font-weight:bold;font-size:10pt;padding:12px;border:1px solid #0F4C81;text-align:right;">
+        ${escapeHtml(doc.codigo)}
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#F8FAFC;font-weight:bold;font-size:9pt;padding:7px 10px;border:1px solid #334155;width:18%;">ÁREA / SETOR</td>
+      <td style="font-size:9.5pt;padding:7px 10px;border:1px solid #334155;width:46%;">${escapeHtml(doc.setor)}</td>
+      <td style="background:#F8FAFC;font-weight:bold;font-size:9pt;padding:7px 10px;border:1px solid #334155;width:16%;">VERSÃO / DATA</td>
+      <td style="font-size:9.5pt;padding:7px 10px;border:1px solid #334155;width:20%;">v${escapeHtml(doc.versao)} — ${escapeHtml(doc.dataVigencia)}</td>
+    </tr>
+    ${sectionsHtml}
+  </table>
+  <br/><br/>
+  <table>
+    <tr>
+      <td style="width:33%;border:1px solid #334155;padding:10px;font-size:9pt;vertical-align:top;">
+        <strong>Elaborado por:</strong><br/><br/><br/>Nome / Cargo / Data
+      </td>
+      <td style="width:33%;border:1px solid #334155;padding:10px;font-size:9pt;vertical-align:top;">
+        <strong>Revisado por (NIR / Qualidade):</strong><br/><br/><br/>Nome / Cargo / Data
+      </td>
+      <td style="width:34%;border:1px solid #334155;padding:10px;font-size:9pt;vertical-align:top;">
+        <strong>Aprovado por (Direção Técnica):</strong><br/><br/><br/>Nome / CRM / Data
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+function PopDocumentApp() {
+  const [doc, setDoc] = useState<PopContentFields>(() => loadDocument());
+  const [isEditing, setIsEditing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
     setTimeout(() => {
-      setToast((curr) => (curr?.text === text ? null : curr));
-    }, 3000);
+      setToast((curr) => (curr === msg ? null : curr));
+    }, 2600);
   };
 
-  const copyText = (text: string, label = 'Copiado para a área de transferência!') => {
+  const updateField = (key: keyof PopContentFields, value: string) => {
+    const next = { ...doc, [key]: value };
+    setDoc(next);
+    try {
+      localStorage.setItem(STORAGE_POP_DOC_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore quota errors
+    }
+  };
+
+  const handleResetOriginal = () => {
+    setDoc(DEFAULT_POP_FIELDS);
+    try {
+      localStorage.setItem(STORAGE_POP_DOC_KEY, JSON.stringify(DEFAULT_POP_FIELDS));
+    } catch {
+      // Ignore quota errors
+    }
+    showToast('Documento restaurado para o texto original.');
+  };
+
+  const handleCopyText = () => {
+    const text = buildPlainTextDocument(doc);
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard
         .writeText(text)
-        .then(() => showToast(label))
-        .catch(() => showToast('Não foi possível copiar automaticamente.', 'error'));
+        .then(() => {
+          setCopied(true);
+          showToast('POP copiado para a área de transferência.');
+          setTimeout(() => setCopied(false), 1800);
+        })
+        .catch(() => showToast('Não foi possível copiar automaticamente.'));
     } else {
       const ta = document.createElement('textarea');
       ta.value = text;
@@ -140,473 +172,291 @@ function PopRegulationSystem() {
       ta.select();
       document.execCommand('copy');
       document.body.removeChild(ta);
-      showToast(label);
+      setCopied(true);
+      showToast('POP copiado para a área de transferência.');
+      setTimeout(() => setCopied(false), 1800);
     }
   };
 
-  // Auth subscription
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (currentUser) => {
-      setUser(currentUser);
-      setAuthReady(true);
+  const handleDownloadWord = () => {
+    const html = buildWordHtmlDocument(doc);
+    const blob = new Blob(['\uFEFF' + html], {
+      type: 'application/msword;charset=utf-8',
     });
-    return unsub;
-  }, []);
-
-  const uid = user?.uid ?? null;
-
-  // Live Firestore sync for regulation cases when signed in
-  useEffect(() => {
-    if (!authReady || !uid) {
-      setCloudCases([]);
-      setLoadingCloudCases(false);
-      return;
-    }
-
-    setLoadingCloudCases(true);
-    const casesQuery = query(
-      collection(db, 'cases'),
-      where('ownerId', '==', uid),
-      limit(100)
-    );
-
-    const unsubscribe = onSnapshot(
-      casesQuery,
-      (snapshot) => {
-        const list: RegulationCase[] = snapshot.docs.map((snap) => {
-          const d = snap.data();
-          const dt = mapTimestampToDate(d.createdAt) || new Date();
-          return {
-            id: snap.id,
-            ownerId: String(d.ownerId ?? uid),
-            createdAtLabel: dt.toLocaleString('pt-BR'),
-            createdAtMs: dt.getTime(),
-            patient: String(d.patient ?? ''),
-            doctor: String(d.doctor ?? '-'),
-            sector: String(d.sector ?? 'PS'),
-            flowType: String(d.flowType ?? ''),
-            protocol: String(d.protocol ?? '-'),
-            status: (d.status as CaseStatus) || 'Aguardando Protocolo',
-          };
-        });
-        list.sort((a, b) => b.createdAtMs - a.createdAtMs);
-        setCloudCases(list);
-        setLoadingCloudCases(false);
-      },
-      (error) => {
-        setLoadingCloudCases(false);
-        handleFirestoreError(error, OperationType.LIST, 'cases');
-      }
-    );
-
-    return unsubscribe;
-  }, [authReady, uid]);
-
-  // Live Firestore sync for saved POPs when signed in
-  useEffect(() => {
-    if (!authReady || !uid) {
-      setCloudSavedPops([]);
-      return;
-    }
-
-    const popsQuery = query(
-      collection(db, 'pops'),
-      where('ownerId', '==', uid),
-      limit(50)
-    );
-
-    const unsubscribe = onSnapshot(
-      popsQuery,
-      (snapshot) => {
-        const docs: PopDocument[] = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data();
-          return {
-            id: docSnap.id,
-            ownerId: String(data.ownerId ?? uid),
-            codigo: String(data.codigo ?? 'POP-001'),
-            versao: String(data.versao ?? '1.0'),
-            status: (data.status as PopContentFields['status']) || 'vigente',
-            setor: String(data.setor ?? ''),
-            dataVigencia: String(data.dataVigencia ?? ''),
-            nomeAtividade: String(data.nomeAtividade ?? ''),
-            finalidade: String(data.finalidade ?? ''),
-            executante: String(data.executante ?? ''),
-            indicacao: String(data.indicacao ?? ''),
-            quando: String(data.quando ?? ''),
-            onde: String(data.onde ?? ''),
-            riscos: String(data.riscos ?? ''),
-            material: String(data.material ?? ''),
-            procedimento: String(data.procedimento ?? ''),
-            observacoes: String(data.observacoes ?? ''),
-            resultadosEsperados: String(data.resultadosEsperados ?? ''),
-            referenciasBibliograficas: String(data.referenciasBibliograficas ?? ''),
-            incluirFluxogramaAnexo: Boolean(data.incluirFluxogramaAnexo ?? true),
-            createdAt: mapTimestampToDate(data.createdAt),
-            updatedAt: mapTimestampToDate(data.updatedAt),
-          };
-        });
-        docs.sort((a, b) => {
-          const tA = a.updatedAt ? a.updatedAt.getTime() : 0;
-          const tB = b.updatedAt ? b.updatedAt.getTime() : 0;
-          return tB - tA;
-        });
-        setCloudSavedPops(docs);
-      },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, 'pops');
-      }
-    );
-
-    return unsubscribe;
-  }, [authReady, uid]);
-
-  const activeCases = useMemo(
-    () => (user ? cloudCases : localCases),
-    [user, cloudCases, localCases]
-  );
-
-  const savedPops = useMemo(
-    () => (user ? cloudSavedPops : localSavedPops),
-    [user, cloudSavedPops, localSavedPops]
-  );
-
-  const persistLocalCases = (next: RegulationCase[]) => {
-    setLocalCases(next);
-    try {
-      localStorage.setItem(STORAGE_CASES_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
-
-  const persistLocalSavedPops = (next: PopDocument[]) => {
-    setLocalSavedPops(next);
-    try {
-      localStorage.setItem(STORAGE_SAVED_POPS_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
-
-  const persistPopDraft = (next: PopContentFields) => {
-    setPopFields(next);
-    try {
-      localStorage.setItem(STORAGE_POP_DRAFT_KEY, JSON.stringify(next));
-    } catch {
-      // Ignore storage quota errors
-    }
-  };
-
-  const handleSignIn = async () => {
-    try {
-      await signInWithPopup(auth, googleProvider);
-      setActiveSavedPopId(null);
-      showToast('Sincronização em nuvem ativada.');
-    } catch (error) {
-      const msg = error instanceof Error ? error.message : '';
-      if (msg.includes('unauthorized-domain')) {
-        showToast(
-          'Domínio não autorizado no Firebase Auth. O sistema continua funcionando normalmente em modo local.',
-          'error'
-        );
-      } else if (!msg.includes('popup-closed-by-user')) {
-        showToast('Não foi possível entrar com o Google.', 'error');
-      }
-    }
-  };
-
-  const handleSignOut = async () => {
-    await signOut(auth);
-    setActiveSavedPopId(null);
-    showToast('Modo local reativado.');
-  };
-
-  const handleSaveCase = async (input: NewRegulationCaseInput) => {
-    setIsBusy(true);
-    try {
-      if (user) {
-        await createCloudCase(user.uid, input);
-      } else {
-        const now = new Date();
-        const newCase: RegulationCase = {
-          id: Date.now().toString(),
-          createdAtLabel: now.toLocaleString('pt-BR'),
-          createdAtMs: now.getTime(),
-          ...input,
-        };
-        persistLocalCases([newCase, ...localCases]);
-      }
-      showToast('Solicitação registrada no Painel de Regulação!');
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleUpdateCaseStatus = async (caseId: string, newStatus: CaseStatus) => {
-    if (user) {
-      await updateCloudCaseStatus(caseId, newStatus);
-    } else {
-      persistLocalCases(
-        localCases.map((c) => (c.id === caseId ? { ...c, status: newStatus } : c))
-      );
-    }
-    showToast('Status atualizado.');
-  };
-
-  const handleDeleteCase = async (caseId: string) => {
-    if (user) {
-      await deleteCloudCase(caseId);
-    } else {
-      persistLocalCases(localCases.filter((c) => c.id !== caseId));
-    }
-    showToast('Registro removido.');
-  };
-
-  const handleClearAllCases = async () => {
-    if (user) {
-      await clearCloudCases(cloudCases.map((c) => c.id));
-    } else {
-      persistLocalCases([]);
-    }
-    showToast('Painel limpo.');
-  };
-
-  const handlePopFieldChange = (key: keyof PopContentFields, value: string) => {
-    persistPopDraft({ ...popFields, [key]: value });
-  };
-
-  const handleSavePop = async () => {
-    if (!popFields.nomeAtividade.trim()) {
-      showToast('Preencha pelo menos o item "1. Nome da atividade" antes de salvar.', 'error');
-      return;
-    }
-
-    setIsBusy(true);
-    try {
-      if (user) {
-        const savedId = await saveCloudPopDocument(user.uid, activeSavedPopId, popFields);
-        setActiveSavedPopId(savedId);
-        showToast(`POP "${popFields.codigo}" salvo na nuvem com sucesso!`);
-      } else {
-        const now = new Date();
-        if (activeSavedPopId) {
-          const next = localSavedPops.map((item) =>
-            item.id === activeSavedPopId
-              ? { ...item, ...popFields, updatedAt: now }
-              : item
-          );
-          persistLocalSavedPops(next);
-          showToast(`POP "${popFields.codigo}" atualizado com sucesso!`);
-        } else {
-          const newId = `pop-${Date.now()}`;
-          const newDoc: PopDocument = {
-            id: newId,
-            ownerId: 'local',
-            ...popFields,
-            createdAt: now,
-            updatedAt: now,
-          };
-          persistLocalSavedPops([newDoc, ...localSavedPops]);
-          setActiveSavedPopId(newId);
-          showToast(`POP "${popFields.codigo}" salvo na biblioteca!`);
-        }
-      }
-    } finally {
-      setIsBusy(false);
-    }
-  };
-
-  const handleNewBlankPop = () => {
-    setActiveSavedPopId(null);
-    persistPopDraft(createBlankPopFields());
-    showToast('Formulário limpo pronto para preencher um novo POP.');
-  };
-
-  const handleLoadFlowchartTemplate = () => {
-    setActiveSavedPopId(null);
-    persistPopDraft(DEFAULT_POP_FIELDS);
-    showToast('Modelo padrão de Internação Psiquiátrica preenchido nos 12 itens.');
-  };
-
-  const handleSelectSavedPop = (pop: PopDocument) => {
-    setActiveSavedPopId(pop.id);
-    persistPopDraft({
-      codigo: pop.codigo,
-      versao: pop.versao,
-      status: pop.status,
-      setor: pop.setor,
-      dataVigencia: pop.dataVigencia,
-      nomeAtividade: pop.nomeAtividade,
-      finalidade: pop.finalidade,
-      executante: pop.executante,
-      indicacao: pop.indicacao,
-      quando: pop.quando,
-      onde: pop.onde,
-      riscos: pop.riscos,
-      material: pop.material,
-      procedimento: pop.procedimento,
-      observacoes: pop.observacoes,
-      resultadosEsperados: pop.resultadosEsperados,
-      referenciasBibliograficas: pop.referenciasBibliograficas,
-      incluirFluxogramaAnexo: pop.incluirFluxogramaAnexo,
-    });
-    showToast(`POP "${pop.codigo}" carregado no formulário.`);
-  };
-
-  const handleDeleteSavedPop = async (popId: string) => {
-    if (user) {
-      await deleteCloudPopDocument(popId);
-    } else {
-      persistLocalSavedPops(localSavedPops.filter((p) => p.id !== popId));
-    }
-    if (activeSavedPopId === popId) {
-      setActiveSavedPopId(null);
-    }
-    showToast('POP removido da biblioteca.');
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeCode = (doc.codigo || 'POP-REG-001').replace(/[^a-zA-Z0-9_-]/g, '_');
+    link.href = url;
+    link.download = `${safeCode}_Internacao_Psiquiatrica.doc`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('Arquivo Word (.doc) baixado.');
   };
 
   return (
     <div className="min-h-screen bg-[#F1F5F9] text-[#0F172A] flex flex-col">
-      {/* Top Bar */}
-      <header className="no-print bg-[#0F4C81] text-white border-b border-[#0C3B64]">
-        <div className="max-w-[1180px] mx-auto px-4 md:px-6 h-16 flex items-center justify-between gap-6">
-          <span className="text-base md:text-lg font-bold tracking-tight whitespace-nowrap truncate">
-            Sistema POP — Regulação e Internação Psiquiátrica
-          </span>
+      {/* Minimal Document Action Bar (Hidden on Print) */}
+      <header className="no-print sticky top-0 z-20 bg-white border-b border-slate-200">
+        <div className="max-w-[900px] mx-auto px-4 md:px-6 h-14 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <span className="font-mono text-xs font-bold text-[#0F4C81] shrink-0">
+              {doc.codigo}
+            </span>
+            <span className="text-slate-300">|</span>
+            <span className="text-sm font-semibold text-slate-800 truncate">
+              Procedimento Operacional Padrão (POP)
+            </span>
+          </div>
 
-          <div className="flex items-center gap-3 shrink-0">
-            {user ? (
-              <div className="flex items-center gap-2.5 text-xs">
-                <span className="hidden sm:inline text-sky-100 max-w-[190px] truncate">
-                  {user.email}
-                </span>
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-[#0C3B64] hover:bg-slate-900/40 border border-white/20 rounded-md transition-colors whitespace-nowrap shrink-0"
-                >
-                  <LogOut className="w-3.5 h-3.5" />
-                  Sair
-                </button>
-              </div>
-            ) : (
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsEditing((prev) => !prev)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md border transition-colors whitespace-nowrap ${
+                isEditing
+                  ? 'bg-emerald-700 text-white border-emerald-700 hover:bg-emerald-800'
+                  : 'bg-white text-slate-700 border-slate-300 hover:border-[#0F4C81] hover:text-[#0F4C81]'
+              }`}
+            >
+              {isEditing ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  Concluir Edição
+                </>
+              ) : (
+                <>
+                  <PenLine className="w-3.5 h-3.5" />
+                  Editar
+                </>
+              )}
+            </button>
+
+            {isEditing && (
               <button
                 type="button"
-                disabled={!authReady}
-                onClick={handleSignIn}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-[#0F4C81] bg-white hover:bg-sky-50 rounded-md transition-colors whitespace-nowrap shrink-0 disabled:opacity-60"
+                onClick={handleResetOriginal}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:border-slate-500 rounded-md transition-colors whitespace-nowrap"
               >
-                <Cloud className="w-3.5 h-3.5" />
-                Sincronizar na Nuvem
+                <RotateCcw className="w-3.5 h-3.5" />
+                Restaurar
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={handleCopyText}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:border-[#0F4C81] hover:text-[#0F4C81] rounded-md transition-colors whitespace-nowrap"
+            >
+              {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+              {copied ? 'Copiado' : 'Copiar'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleDownloadWord}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:border-[#0F4C81] hover:text-[#0F4C81] rounded-md transition-colors whitespace-nowrap"
+            >
+              <FileDown className="w-3.5 h-3.5" />
+              Word (.doc)
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold text-white bg-[#0F4C81] hover:bg-[#0C3B64] rounded-md transition-colors whitespace-nowrap"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              Imprimir / PDF
+            </button>
           </div>
         </div>
       </header>
 
-      {/* Sub-header Navigation Tabs */}
-      <nav
-        aria-label="Módulos do sistema POP"
-        className="no-print bg-white border-b border-slate-200 sticky top-0 z-20"
-      >
-        <div className="max-w-[1180px] mx-auto px-4 md:px-6 py-2.5 flex items-center gap-2 overflow-x-auto">
-          {(
-            [
-              { id: 'pop', label: '1. Formulário POP (12 Itens)' },
-              { id: 'wizard', label: '2. Assistente de Fluxo (Triagem)' },
-              {
-                id: 'painel',
-                label: `3. Painel de Regulação (${activeCases.length})`,
-              },
-              { id: 'contatos', label: '4. Contatos e Modelos' },
-            ] as const
-          ).map((tab) => {
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`px-4 py-2 text-xs md:text-sm font-semibold rounded-md border transition-colors whitespace-nowrap shrink-0 tabular-nums ${
-                  isActive
-                    ? 'bg-[#0F4C81] text-white border-[#0F4C81]'
-                    : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-[#E0F2FE] hover:border-[#0F4C81] hover:text-[#0F4C81]'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      {/* Centered Official A4 Document Sheet */}
+      <main className="flex-1 w-full max-w-[900px] mx-auto px-4 md:px-6 py-6 md:py-8">
+        <article className="print-sheet bg-white border border-slate-300 shadow-xs rounded-sm p-6 md:p-10 space-y-6">
+          {/* Official Institutional POP Header Table */}
+          <header className="border-2 border-slate-900 overflow-x-auto">
+            <table className="w-full border-collapse text-sm">
+              <tbody>
+                <tr>
+                  <td
+                    colSpan={3}
+                    className="bg-[#0F4C81] text-white px-4 py-3 border border-slate-900"
+                  >
+                    <div className="text-[11px] font-semibold tracking-wider uppercase text-sky-100">
+                      Documento Institucional Padrão
+                    </div>
+                    <h1 className="text-base md:text-lg font-bold tracking-tight">
+                      PROCEDIMENTO OPERACIONAL PADRÃO (POP)
+                    </h1>
+                  </td>
+                  <td className="bg-[#0F4C81] text-white px-4 py-3 border border-slate-900 text-right align-middle w-[24%]">
+                    <div className="text-[11px] uppercase tracking-wider text-sky-100">
+                      Código
+                    </div>
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        maxLength={POP_FIELD_LIMITS.codigo.max}
+                        value={doc.codigo}
+                        onChange={(e) => updateField('codigo', e.target.value)}
+                        className="mt-0.5 w-full text-right font-mono text-sm font-bold text-slate-900 bg-white px-2 py-0.5 rounded"
+                      />
+                    ) : (
+                      <div className="font-mono text-sm font-bold tabular-nums">{doc.codigo}</div>
+                    )}
+                  </td>
+                </tr>
+                <tr>
+                  <th className="border border-slate-900 bg-slate-100 px-3 py-2 text-left text-xs font-bold text-slate-700 w-[18%]">
+                    ÁREA / SETOR
+                  </th>
+                  <td className="border border-slate-900 px-3 py-2 text-xs md:text-sm text-slate-900 w-[44%]">
+                    {isEditing ? (
+                      <input
+                        type="text"
+                        maxLength={POP_FIELD_LIMITS.setor.max}
+                        value={doc.setor}
+                        onChange={(e) => updateField('setor', e.target.value)}
+                        className="w-full px-2 py-1 text-xs md:text-sm border border-slate-300 rounded focus:outline-none focus:border-[#0F4C81]"
+                      />
+                    ) : (
+                      doc.setor
+                    )}
+                  </td>
+                  <th className="border border-slate-900 bg-slate-100 px-3 py-2 text-left text-xs font-bold text-slate-700 w-[14%]">
+                    VERSÃO
+                  </th>
+                  <td className="border border-slate-900 px-3 py-2 font-mono text-xs md:text-sm text-slate-900 tabular-nums w-[24%]">
+                    {isEditing ? (
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          maxLength={POP_FIELD_LIMITS.versao.max}
+                          value={doc.versao}
+                          onChange={(e) => updateField('versao', e.target.value)}
+                          className="w-16 px-2 py-1 text-xs font-mono border border-slate-300 rounded focus:outline-none focus:border-[#0F4C81]"
+                        />
+                        <input
+                          type="text"
+                          maxLength={POP_FIELD_LIMITS.dataVigencia.max}
+                          value={doc.dataVigencia}
+                          onChange={(e) => updateField('dataVigencia', e.target.value)}
+                          className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded focus:outline-none focus:border-[#0F4C81]"
+                        />
+                      </div>
+                    ) : (
+                      `v${doc.versao} · ${doc.dataVigencia}`
+                    )}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </header>
 
-      {/* Main Content Container */}
-      <main className="flex-1 w-full max-w-[1180px] mx-auto px-4 md:px-6 py-6">
-        <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-          <span>
-            Pronto-Socorro (PS) · Núcleo Interno de Regulação (NIR) · GS/PROASA &amp; Convênios
-            Externos
-          </span>
-          <span>
-            {user
-              ? 'Sincronizado com Firebase Firestore'
-              : 'Uso local imediato (Offline Ready) · Opcional: sincronize na nuvem acima'}
-          </span>
-        </div>
+          {/* All 12 Mandatory POP Sections */}
+          <div className="border border-slate-900 divide-y divide-slate-900">
+            {POP_TWELVE_SECTIONS.map((sec) => {
+              const value = String(doc[sec.key] ?? '');
+              return (
+                <section key={sec.key} className="print-break-avoid">
+                  <div className="bg-[#EEF4FA] px-4 py-2 border-b border-slate-300">
+                    <h2 className="text-xs md:text-sm font-bold text-[#0F4C81] uppercase tracking-wide">
+                      <span className="font-mono tabular-nums mr-1.5">{sec.number}.</span>
+                      {sec.label}
+                    </h2>
+                  </div>
 
-        <div className={activeTab === 'pop' ? 'block' : 'hidden print-only'}>
-          <OfficialPopView
-            popFields={popFields}
-            activeSavedPopId={activeSavedPopId}
-            savedPops={savedPops}
-            onChangeField={handlePopFieldChange}
-            onSavePop={handleSavePop}
-            onNewBlankPop={handleNewBlankPop}
-            onLoadFlowchartTemplate={handleLoadFlowchartTemplate}
-            onSelectSavedPop={handleSelectSavedPop}
-            onDeleteSavedPop={handleDeleteSavedPop}
-            onOpenWizard={() => setActiveTab('wizard')}
-            isSaving={isBusy}
-          />
-        </div>
+                  <div className="px-4 py-3.5 bg-white">
+                    {isEditing ? (
+                      sec.key === 'nomeAtividade' ? (
+                        <input
+                          type="text"
+                          maxLength={sec.maxLength}
+                          value={value}
+                          onChange={(e) => updateField(sec.key, e.target.value)}
+                          className="w-full px-3 py-2 text-sm text-slate-900 border border-slate-300 rounded focus:outline-none focus:border-[#0F4C81]"
+                        />
+                      ) : (
+                        <textarea
+                          rows={sec.rows}
+                          maxLength={sec.maxLength}
+                          value={value}
+                          onChange={(e) => updateField(sec.key, e.target.value)}
+                          className="w-full px-3 py-2 text-sm leading-relaxed text-slate-900 border border-slate-300 rounded focus:outline-none focus:border-[#0F4C81]"
+                        />
+                      )
+                    ) : (
+                      <div className="text-sm text-slate-800 leading-relaxed whitespace-pre-wrap">
+                        {value.trim() || 'Não informado.'}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
 
-        <div className={activeTab === 'wizard' ? 'block no-print' : 'hidden'}>
-          <FlowWizardView
-            popFields={popFields}
-            onOpenPop={() => setActiveTab('pop')}
-            onSaveCase={handleSaveCase}
-            onCopyText={copyText}
-            onNotify={showToast}
-            isBusy={isBusy}
-          />
-        </div>
-
-        <div className={activeTab === 'painel' ? 'block no-print' : 'hidden'}>
-          <RegulationPanelView
-            cases={activeCases}
-            loading={Boolean(user) && loadingCloudCases}
-            onUpdateStatus={handleUpdateCaseStatus}
-            onDeleteCase={handleDeleteCase}
-            onClearAll={handleClearAllCases}
-            onGoToWizard={() => setActiveTab('wizard')}
-            onNotify={showToast}
-          />
-        </div>
-
-        <div className={activeTab === 'contatos' ? 'block no-print' : 'hidden'}>
-          <ContactsTemplatesView onCopyText={copyText} />
-        </div>
+          {/* Institutional Approval & Signatures Table */}
+          <footer className="print-break-avoid pt-2">
+            <table className="w-full border-collapse border border-slate-900 text-xs text-slate-700">
+              <tbody>
+                <tr>
+                  <td className="border border-slate-900 p-3 align-top w-1/3">
+                    <div className="font-bold text-slate-900">Elaborado por</div>
+                    <div className="mt-8 pt-1 border-t border-slate-400 text-[11px] text-slate-500">
+                      Nome / Cargo / Data
+                    </div>
+                  </td>
+                  <td className="border border-slate-900 p-3 align-top w-1/3">
+                    <div className="font-bold text-slate-900">Revisado por (NIR / Qualidade)</div>
+                    <div className="mt-8 pt-1 border-t border-slate-400 text-[11px] text-slate-500">
+                      Nome / Cargo / Data
+                    </div>
+                  </td>
+                  <td className="border border-slate-900 p-3 align-top w-1/3">
+                    <div className="font-bold text-slate-900">Aprovado por (Direção Técnica)</div>
+                    <div className="mt-8 pt-1 border-t border-slate-400 text-[11px] text-slate-500">
+                      Nome / CRM / Data
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </footer>
+        </article>
       </main>
 
-      {/* Floating Toast Notification */}
+      {/* Mobile Export Bar (Hidden on Desktop & Print) */}
+      <div className="no-print sm:hidden sticky bottom-0 bg-white border-t border-slate-200 px-4 py-2.5 flex items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={handleCopyText}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md"
+        >
+          <Copy className="w-3.5 h-3.5" />
+          Copiar Texto
+        </button>
+        <button
+          type="button"
+          onClick={handleDownloadWord}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 rounded-md"
+        >
+          <FileDown className="w-3.5 h-3.5" />
+          Baixar Word (.doc)
+        </button>
+      </div>
+
+      {/* Subtle Toast Feedback */}
       {toast && (
         <div
           role="status"
-          className={`no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-md text-xs font-semibold text-white shadow-lg ${
-            toast.tone === 'error' ? 'bg-red-700' : 'bg-slate-900'
-          }`}
+          className="no-print fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-md text-xs font-semibold text-white bg-slate-900 shadow-lg"
         >
-          {toast.text}
+          {toast}
         </div>
       )}
     </div>
@@ -616,7 +466,7 @@ function PopRegulationSystem() {
 export default function App() {
   return (
     <ErrorBoundary>
-      <PopRegulationSystem />
+      <PopDocumentApp />
     </ErrorBoundary>
   );
 }
